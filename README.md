@@ -20,6 +20,7 @@ Read the [case study](docs/case-study.md).
 - Does math with a calculator tool, not in the model's head
 - Cites the filing and section for every claim, and flags citations it never retrieved
 - Answers "Not found in filings." instead of guessing
+- Holds answers it can't back up (no sources, or a source it never retrieved) for a person to approve or reject through the API
 - Routes simple questions to a cheap model, hard ones to a strong model, with a fallback model on API errors
 - Redacts personal data and blocks prompt injection before anything reaches a model
 - Exposes its tools as an MCP server
@@ -182,7 +183,8 @@ src/sec_research_agent/
   tools.py        search_filings, get_financial_data, calculator, final_answer
   agent.py        plain tool-use loop
   graph_agent.py  same agent as a LangGraph graph
-  api.py          FastAPI: /ask, /facts, rate limit, answer cache, session memory
+  api.py          FastAPI: /ask, /facts, /reviews, rate limit, answer cache, session memory
+  review.py       which answers wait for a person, and what the asker sees meanwhile
   mcp_server.py   MCP tools
   evals.py        golden-set evals and candidate generation
   tracing.py      Phoenix tracing (optional)

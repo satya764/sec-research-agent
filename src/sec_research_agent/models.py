@@ -140,3 +140,6 @@ class AskResult(BaseModel):
     blocked: bool = False
     redacted: list[str] = Field(default_factory=list)
     tool_calls: list[dict] = Field(default_factory=list)
+    status: Literal["answered", "pending_review", "rejected"] = "answered"
+    review_id: str | None = None
+    review_reasons: list[str] = Field(default_factory=list)

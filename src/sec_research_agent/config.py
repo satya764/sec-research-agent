@@ -63,6 +63,7 @@ class Settings(BaseModel):
     max_agent_steps: int = 8
     rate_limit_per_minute: int = 20
     answer_cache_seconds: int = 3600
+    review_low_confidence: bool = True  # hold answers with missing or unretrieved sources for a person
 
     @classmethod
     def from_env(cls) -> Settings:

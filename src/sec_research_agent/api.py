@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from .agent import Agent
 from .config import get_settings
 from .models import AskResult, FactPoint
+from .review import held, rejected, review_reasons
 from .state import StateStore, build_state
 from .tracing import setup_tracing
 
@@ -43,6 +44,11 @@ class AskRequest(BaseModel):
     # At least 16 random characters (the UI sends a random hex id), so one user can't guess another's id
     # and read into their conversation.
     session_id: str | None = Field(None, min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ReviewDecision(BaseModel):
+    approve: bool
+    note: str | None = Field(None, max_length=500)
 
 
 @app.middleware("http")
@@ -107,11 +113,55 @@ def ask(
         return AskResult.model_validate(hit)
 
     result = agent.ask(body.question, history=history)
+    if settings.review_low_confidence and review_reasons(result):
+        review_id = uuid.uuid4().hex
+        state.put_review(review_id, result.model_dump(mode="json"))
+        return held(result, review_id)
     if not history and result.found and not result.blocked:
         state.cache_put(key, result.model_dump(mode="json"))
     if body.session_id:
         state.add_turn(body.session_id, body.question, result.answer)
     return result
+
+
+def _review_view(review: dict) -> AskResult:
+    result = AskResult.model_validate(review["result"])
+    if review["status"] == "approved":
+        return result.model_copy(update={"review_id": review["id"]})
+    if review["status"] == "rejected":
+        return rejected(result, review["id"])
+    return held(result, review["id"])
+
+
+@app.get("/reviews", dependencies=[Depends(require_key)])
+def pending_reviews(state: StateStore = Depends(get_state)) -> list[dict]:
+    """For the reviewer: every held answer, in full, with the reasons it was held."""
+    return [
+        {"id": r["id"], "reasons": review_reasons(AskResult.model_validate(r["result"])), "result": r["result"]}
+        for r in state.pending_reviews()
+    ]
+
+
+@app.get("/reviews/{review_id}", response_model=AskResult, dependencies=[Depends(require_key)])
+def get_review(review_id: str, state: StateStore = Depends(get_state)) -> AskResult:
+    """For the asker: the answer once approved, otherwise its status."""
+    review = state.get_review(review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail="Unknown review id.")
+    return _review_view(review)
+
+
+@app.post("/reviews/{review_id}", response_model=AskResult, dependencies=[Depends(require_key)])
+def decide_review(review_id: str, body: ReviewDecision, state: StateStore = Depends(get_state)) -> AskResult:
+    if state.get_review(review_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown review id.")
+    review = state.decide_review(review_id, body.approve, body.note)
+    if review is None:
+        raise HTTPException(status_code=409, detail="This answer was already reviewed.")
+    if review["status"] == "approved":
+        result = AskResult.model_validate(review["result"])
+        state.cache_put(" ".join(result.question.lower().split()), review["result"])
+    return _review_view(review)
 
 
 @app.get("/facts/{company}/{metric}", response_model=list[FactPoint], dependencies=[Depends(require_key)])

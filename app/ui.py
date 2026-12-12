@@ -47,6 +47,8 @@ if question:
             st.error(f"API error: {err}")
             st.stop()
         st.markdown(md(result["answer"]))
+        if result.get("status") == "pending_review":
+            st.info(f"Held for a reviewer: {'; '.join(result['review_reasons'])}. Review id: {result['review_id']}")
         if result["citations"]:
             with st.expander(f"Sources ({len(result['citations'])})"):
                 for c in result["citations"]:

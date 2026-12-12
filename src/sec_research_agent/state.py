@@ -1,4 +1,4 @@
-"""Shared API state: rate limits, answer cache, chat history.
+"""Shared API state: rate limits, answer cache, chat history, answers waiting for review.
 
 memory   = one process only (tests, local dev)
 postgres = shared by every API instance, so the API can scale horizontally
@@ -31,7 +31,17 @@ CREATE TABLE IF NOT EXISTS api_turns (
     created DOUBLE PRECISION NOT NULL
 );
 CREATE INDEX IF NOT EXISTS api_turns_session ON api_turns (session_id, id);
+CREATE TABLE IF NOT EXISTS api_reviews (
+    id TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    result JSONB NOT NULL,
+    note TEXT,
+    created DOUBLE PRECISION NOT NULL,
+    decided DOUBLE PRECISION
+);
+CREATE INDEX IF NOT EXISTS api_reviews_status ON api_reviews (status, created);
 """
+REVIEW_FIELDS = ("id", "status", "result", "note", "created", "decided")
 
 
 class StateStore(Protocol):
@@ -40,6 +50,10 @@ class StateStore(Protocol):
     def cache_put(self, key: str, value: dict) -> None: ...
     def history(self, session_id: str, limit: int = 5) -> list[tuple[str, str]]: ...
     def add_turn(self, session_id: str, question: str, answer: str) -> None: ...
+    def put_review(self, review_id: str, result: dict) -> None: ...
+    def get_review(self, review_id: str) -> dict | None: ...
+    def pending_reviews(self, limit: int = 50) -> list[dict]: ...
+    def decide_review(self, review_id: str, approved: bool, note: str | None) -> dict | None: ...
 
 
 class MemoryState:
@@ -48,6 +62,7 @@ class MemoryState:
         self._hits: dict[str, deque[float]] = {}
         self._cache: dict[str, tuple[float, dict]] = {}
         self._turns: dict[str, deque[tuple[str, str]]] = {}
+        self._reviews: dict[str, dict] = {}
         self._max_cache = max_cache
 
     def allow(self, client: str, per_minute: int) -> bool:
@@ -82,6 +97,28 @@ class MemoryState:
     def add_turn(self, session_id: str, question: str, answer: str) -> None:
         with self._lock:
             self._turns.setdefault(session_id, deque(maxlen=20)).append((question, answer))
+
+    def put_review(self, review_id: str, result: dict) -> None:
+        with self._lock:
+            self._reviews[review_id] = dict(zip(REVIEW_FIELDS, (review_id, "pending", result, None, time.time(), None), strict=True))
+
+    def get_review(self, review_id: str) -> dict | None:
+        with self._lock:
+            review = self._reviews.get(review_id)
+            return dict(review) if review else None
+
+    def pending_reviews(self, limit: int = 50) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._reviews.values() if r["status"] == "pending"][:limit]
+
+    def decide_review(self, review_id: str, approved: bool, note: str | None) -> dict | None:
+        """Approve or reject a pending review. None if it doesn't exist or was already decided."""
+        with self._lock:
+            review = self._reviews.get(review_id)
+            if review is None or review["status"] != "pending":
+                return None
+            review.update(status="approved" if approved else "rejected", note=note, decided=time.time())
+            return dict(review)
 
 
 class PostgresState:
@@ -133,6 +170,35 @@ class PostgresState:
                 "INSERT INTO api_turns (session_id, question, answer, created) VALUES (%s, %s, %s, %s)",
                 (session_id, question, answer, time.time()),
             )
+
+    def put_review(self, review_id: str, result: dict) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO api_reviews (id, status, result, created) VALUES (%s, 'pending', %s, %s)",
+                (review_id, json.dumps(result, default=str), time.time()),
+            )
+
+    def get_review(self, review_id: str) -> dict | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(f"SELECT {', '.join(REVIEW_FIELDS)} FROM api_reviews WHERE id = %s", (review_id,)).fetchone()
+        return dict(zip(REVIEW_FIELDS, row, strict=True)) if row else None
+
+    def pending_reviews(self, limit: int = 50) -> list[dict]:
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                f"SELECT {', '.join(REVIEW_FIELDS)} FROM api_reviews WHERE status = 'pending' ORDER BY created LIMIT %s",
+                (limit,),
+            ).fetchall()
+        return [dict(zip(REVIEW_FIELDS, row, strict=True)) for row in rows]
+
+    def decide_review(self, review_id: str, approved: bool, note: str | None) -> dict | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                f"UPDATE api_reviews SET status = %s, note = %s, decided = %s WHERE id = %s AND status = 'pending' "
+                f"RETURNING {', '.join(REVIEW_FIELDS)}",
+                ("approved" if approved else "rejected", note, time.time(), review_id),
+            ).fetchone()
+        return dict(zip(REVIEW_FIELDS, row, strict=True)) if row else None
 
 
 def build_state(backend: str, database_url: str) -> StateStore:

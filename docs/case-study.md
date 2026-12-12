@@ -39,6 +39,7 @@ earnings season and have no dedicated AI engineer.
 | Guardrails before the model | PII redaction and prompt-injection checks |
 | Cheap model by default, strong model kept as an option | The evals decide, not a guess |
 | MCP server | The team can use it from Claude Desktop or any MCP client, not a new app |
+| Human review for answers it can't back up | An answer with no sources, or a source it never retrieved, waits for an analyst to approve or reject it; the asker sees only why it's waiting |
 
 ## How I proved it
 
@@ -62,8 +63,7 @@ earnings season and have no dedicated AI engineer.
 
 ## What I'd do next for this team
 
-1. **Human approval** for low-confidence answers before they reach a client memo.
-2. **Answers where they already work:** a Slack or Google Sheets integration.
-3. **A bigger eval set** from the team's own real questions (about 100), graded by exact match for numbers.
-4. **"What changed" alerts** when a covered company files a new 10-Q.
-5. **More companies**, starting with the team's watchlist.
+1. **Answers where they already work:** a Slack or Google Sheets integration, including the review queue.
+2. **A bigger eval set** from the team's own real questions (about 100), graded by exact match for numbers.
+3. **"What changed" alerts** when a covered company files a new 10-Q.
+4. **More companies**, starting with the team's watchlist.

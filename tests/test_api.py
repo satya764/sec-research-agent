@@ -1,20 +1,29 @@
+from datetime import date
+
 import pytest
 
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from sec_research_agent import api  # noqa: E402
-from sec_research_agent.models import AskResult  # noqa: E402
+from sec_research_agent.models import AskResult, Citation  # noqa: E402
 from sec_research_agent.state import MemoryState  # noqa: E402
+
+SOURCE = Citation(
+    source_id="F1", kind="fact", company="AAPL", form="10-K", filing_date=date(2024, 11, 1),
+    url="https://www.sec.gov/", snippet="Revenue",
+)
 
 
 class FakeAgent:
     def __init__(self):
         self.calls = []
+        self.cited = True
 
     def ask(self, question, history=None):
         self.calls.append((question, history))
-        return AskResult(question=question, answer=f"answer {len(self.calls)}", found=True)
+        citations = [SOURCE] if self.cited else []
+        return AskResult(question=question, answer=f"answer {len(self.calls)}", found=True, citations=citations)
 
 
 @pytest.fixture
@@ -26,6 +35,7 @@ def client():
     api.app.dependency_overrides.clear()
     api.settings.api_key = ""
     api.settings.rate_limit_per_minute = 20
+    api.settings.review_low_confidence = True
 
 
 def test_health_and_request_id(client):
@@ -71,3 +81,40 @@ def test_api_key(client):
     assert c.post("/ask", json={"question": "Apple revenue?"}).status_code == 401
     assert c.post("/ask", json={"question": "Apple revenue?"}, headers={"X-API-Key": "wrong"}).status_code == 401
     assert c.post("/ask", json={"question": "Apple revenue?"}, headers={"X-API-Key": "secret"}).status_code == 200
+
+
+def test_unsourced_answer_waits_for_a_reviewer(client):
+    c, agent = client
+    agent.cited = False
+    waiting = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()
+    assert waiting["status"] == "pending_review" and waiting["answer"] != "answer 1"
+    assert waiting["review_reasons"] == ["answer has no sources"]
+    review_id = waiting["review_id"]
+    assert [r["id"] for r in c.get("/reviews").json()] == [review_id]
+    assert c.get(f"/reviews/{review_id}").json()["status"] == "pending_review"
+
+    approved = c.post(f"/reviews/{review_id}", json={"approve": True}).json()
+    assert approved["status"] == "answered" and approved["answer"] == "answer 1"
+    assert c.get(f"/reviews/{review_id}").json()["answer"] == "answer 1"
+    assert c.post(f"/reviews/{review_id}", json={"approve": False}).status_code == 409
+    assert c.get("/reviews").json() == []
+    # the approved answer is cached, so asking again doesn't start a new review
+    assert c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["answer"] == "answer 1"
+    assert len(agent.calls) == 1
+
+
+def test_rejected_answer_is_never_shown(client):
+    c, agent = client
+    agent.cited = False
+    review_id = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["review_id"]
+    result = c.post(f"/reviews/{review_id}", json={"approve": False, "note": "wrong year"}).json()
+    assert result["status"] == "rejected" and "answer 1" not in result["answer"]
+    assert c.get("/reviews/unknown").status_code == 404
+    assert c.post("/reviews/unknown", json={"approve": True}).status_code == 404
+
+
+def test_review_can_be_switched_off(client):
+    c, agent = client
+    agent.cited = False
+    api.settings.review_low_confidence = False
+    assert c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["status"] == "answered"
