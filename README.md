@@ -22,6 +22,9 @@ Read the [case study](docs/case-study.md).
 - Answers "Not found in filings." instead of guessing
 - Holds answers it can't back up (no sources, or a source it never retrieved) for a person to approve or reject through the API
   and posts each one to Slack (`SLACK_WEBHOOK_URL`) so reviewers see it where they already work
+
+  ![Slack message for an answer held for review](docs/slack-review.png)
+
 - Routes simple questions to a cheap model, hard ones to a strong model, with a fallback model on API errors
 - Redacts personal data and blocks prompt injection before anything reaches a model
 - Exposes its tools as an MCP server
