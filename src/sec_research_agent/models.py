@@ -135,6 +135,7 @@ class AskResult(BaseModel):
     steps: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0  # input tokens served from the prompt cache
     cost_usd: float = 0.0
     latency_ms: int = 0
     blocked: bool = False

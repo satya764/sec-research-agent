@@ -34,6 +34,12 @@ def test_local_models_cost_nothing():
     assert cost_usd("claude-haiku-5-5", 1_000_000, 0) == 0.10
 
 
+def test_cached_tokens_are_billed_at_cache_prices():
+    # Haiku input is $0.10 per million: cache writes cost 1.25x, cache reads 0.1x
+    assert cost_usd("claude-haiku-5-5", 0, 0, cache_write=1_000_000) == 0.125
+    assert round(cost_usd("claude-haiku-5-5", 0, 0, cache_read=1_000_000), 6) == 0.01
+
+
 def test_structured_retries_then_raises():
     import pytest
     from pydantic import BaseModel
@@ -103,3 +109,35 @@ def test_anthropic_falls_back_to_auto_when_forced_tools_unsupported():
     assert [c["tool_choice"]["type"] for c in calls] == ["tool", "auto", "auto"]
     assert "Respond only by calling the final_answer tool." in calls[1]["system"]
     assert calls[0]["max_tokens"] == 4096
+
+
+def test_anthropic_requests_caching_and_reports_cache_tokens():
+    import sys
+    import types
+
+    calls = []
+
+    class Usage:
+        input_tokens, output_tokens = 20, 5
+        cache_read_input_tokens, cache_creation_input_tokens = 900, 0
+
+    class Messages:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return types.SimpleNamespace(content=[], stop_reason="end_turn", usage=Usage())
+
+    err = type("E", (Exception,), {})
+    fake = types.SimpleNamespace(
+        Anthropic=lambda **_: types.SimpleNamespace(messages=Messages()),
+        BadRequestError=err, RateLimitError=err, InternalServerError=err, APIConnectionError=err,
+    )
+    sys.modules["anthropic"] = fake
+    try:
+        from sec_research_agent.llm import AnthropicLLM
+
+        resp = AnthropicLLM("key").chat(model="claude-haiku-5-5", system="s", messages=[])
+    finally:
+        del sys.modules["anthropic"]
+    assert calls[0]["cache_control"] == {"type": "ephemeral"}
+    assert (resp.input_tokens, resp.cache_read_tokens, resp.cache_write_tokens) == (20, 900, 0)
+    assert round(resp.cost_usd, 8) == round((20 + 900 * 0.1) * 0.10 / 1e6 + 5 * 0.50 / 1e6, 8)

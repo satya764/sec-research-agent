@@ -15,9 +15,14 @@ from .config import MODEL_PRICES
 log = logging.getLogger(__name__)
 
 
-def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
+# Prompt caching (5-minute cache): writing the cache costs 1.25x the input price, reading it 0.1x.
+CACHE_WRITE, CACHE_READ = 1.25, 0.1
+
+
+def cost_usd(model: str, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> float:
     price_in, price_out = MODEL_PRICES.get(model, (0.0, 0.0))
-    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
+    billed_in = input_tokens + cache_write * CACHE_WRITE + cache_read * CACHE_READ
+    return (billed_in * price_in + output_tokens * price_out) / 1_000_000
 
 
 @dataclass
@@ -25,12 +30,14 @@ class ChatResponse:
     content: list[dict[str, Any]]
     stop_reason: str
     model: str
-    input_tokens: int = 0
+    input_tokens: int = 0  # not served from the cache
     output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
     @property
     def cost_usd(self) -> float:
-        return cost_usd(self.model, self.input_tokens, self.output_tokens)
+        return cost_usd(self.model, self.input_tokens, self.output_tokens, self.cache_read_tokens, self.cache_write_tokens)
 
     def tool_uses(self) -> list[dict[str, Any]]:
         return [b for b in self.content if b.get("type") == "tool_use"]
@@ -43,11 +50,13 @@ class ChatResponse:
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0
     cost_usd: float = 0.0
 
     def add(self, resp: ChatResponse) -> None:
         self.input_tokens += resp.input_tokens
         self.output_tokens += resp.output_tokens
+        self.cache_read_tokens += resp.cache_read_tokens
         self.cost_usd += resp.cost_usd
 
 
@@ -111,6 +120,9 @@ class AnthropicLLM:
             "messages": messages,
             # room for thinking tokens on models that think by default; billing is per token used
             "max_tokens": max(max_tokens, 4096),
+            # automatic prompt caching: tools and system prompt repeat on every step, so later steps read them
+            # from the cache at 0.1x the input price
+            "cache_control": {"type": "ephemeral"},
         }
         if tools:
             kwargs["tools"] = tools
@@ -131,6 +143,8 @@ class AnthropicLLM:
             model=model,
             input_tokens=resp.usage.input_tokens,
             output_tokens=resp.usage.output_tokens,
+            cache_read_tokens=getattr(resp.usage, "cache_read_input_tokens", None) or 0,
+            cache_write_tokens=getattr(resp.usage, "cache_creation_input_tokens", None) or 0,
         )
 
 
