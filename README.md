@@ -7,6 +7,9 @@ every claim is checked against the passage it cites, and a hand-verified eval se
 
 > Status: working end to end on Apple, Microsoft and NVIDIA 10-Ks, runs free on a laptop. Oct 2026 – Jan 2027.
 
+Built as a forward deployed engineering project: scoped like a customer engagement, then proved with evals.
+Read the [case study](docs/case-study.md).
+
 ![Demo: asking for Apple revenue growth, answer with XBRL sources, cost and latency](docs/demo.gif)
 
 ## What it does
