@@ -64,6 +64,7 @@ class Settings(BaseModel):
     rate_limit_per_minute: int = 20
     answer_cache_seconds: int = 3600
     review_low_confidence: bool = True  # hold answers with missing or unretrieved sources for a person
+    slack_webhook_url: str = ""  # Slack incoming webhook: reviewers get a message for each held answer
 
     @classmethod
     def from_env(cls) -> Settings:

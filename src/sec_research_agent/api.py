@@ -13,13 +13,14 @@ import time
 import uuid
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .agent import Agent
 from .config import get_settings
 from .models import AskResult, FactPoint
+from .notify import notify_review
 from .review import held, rejected, review_reasons
 from .state import StateStore, build_state
 from .tracing import setup_tracing
@@ -100,6 +101,7 @@ def health() -> dict[str, str]:
 def ask(
     body: AskRequest,
     request: Request,
+    background: BackgroundTasks,
     agent: Agent = Depends(get_agent),
     state: StateStore = Depends(get_state),
 ) -> AskResult:
@@ -113,9 +115,11 @@ def ask(
         return AskResult.model_validate(hit)
 
     result = agent.ask(body.question, history=history)
-    if settings.review_low_confidence and review_reasons(result):
+    if settings.review_low_confidence and (reasons := review_reasons(result)):
         review_id = uuid.uuid4().hex
         state.put_review(review_id, result.model_dump(mode="json"))
+        # after the response is sent, so a slow Slack never delays the asker
+        background.add_task(notify_review, settings.slack_webhook_url, review_id, result, reasons)
         return held(result, review_id)
     if not history and result.found and not result.blocked:
         state.cache_put(key, result.model_dump(mode="json"))

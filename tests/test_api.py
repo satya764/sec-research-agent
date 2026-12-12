@@ -36,6 +36,7 @@ def client():
     api.settings.api_key = ""
     api.settings.rate_limit_per_minute = 20
     api.settings.review_low_confidence = True
+    api.settings.slack_webhook_url = ""
 
 
 def test_health_and_request_id(client):
@@ -118,3 +119,16 @@ def test_review_can_be_switched_off(client):
     agent.cited = False
     api.settings.review_low_confidence = False
     assert c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["status"] == "answered"
+
+
+def test_held_answer_notifies_slack(client, monkeypatch):
+    c, agent = client
+    agent.cited = False
+    sent = []
+    monkeypatch.setattr(api, "notify_review", lambda url, rid, result, reasons: sent.append((url, rid, reasons)))
+    api.settings.slack_webhook_url = "https://hooks.slack.test/x"
+    review_id = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["review_id"]
+    assert sent == [("https://hooks.slack.test/x", review_id, ["answer has no sources"])]
+    agent.cited = True
+    c.post("/ask", json={"question": "Microsoft revenue 2024?"})
+    assert len(sent) == 1  # sourced answers don't notify anyone
