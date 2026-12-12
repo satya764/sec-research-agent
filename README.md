@@ -57,7 +57,8 @@ Every expected number was checked against the filing's financial statements.
 | p95 latency | 171 s | **4.9 s** | 9.4 s |
 
 Hybrid search, no reranker, local bge-small embeddings. Oct 31 2026. Claude Haiku judges both Claude runs; the local
-model judges itself, so the local run stays free and offline. Narrative answers are graded against reference answers
+model judges itself, so the local run stays free and offline. 37 questions over 3 companies is a small set:
+read 100% as "no failures found yet", not a guarantee. Narrative answers are graded against reference answers
 written from the 10-K text. Raw records for every run: [`evals/reports/`](evals/reports/).
 
 \* Qwen3 hit the 8-step limit on Microsoft's segments in the full run and answered "could not finish", which counts as
