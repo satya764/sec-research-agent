@@ -136,8 +136,10 @@ def test_anthropic_requests_caching_and_reports_cache_tokens():
         from sec_research_agent.llm import AnthropicLLM
 
         resp = AnthropicLLM("key").chat(model="claude-haiku-5-5", system="s", messages=[])
+        AnthropicLLM("key", prompt_cache=False).chat(model="claude-haiku-5-5", system="s", messages=[])
     finally:
         del sys.modules["anthropic"]
     assert calls[0]["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in calls[1]  # off switch, used only to measure the saving
     assert (resp.input_tokens, resp.cache_read_tokens, resp.cache_write_tokens) == (20, 900, 0)
     assert round(resp.cost_usd, 8) == round((20 + 900 * 0.1) * 0.10 / 1e6 + 5 * 0.50 / 1e6, 8)

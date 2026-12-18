@@ -56,7 +56,8 @@ def build_llm(settings: Settings | None = None):
 
     settings = settings or get_settings()
     if settings.llm_provider == "anthropic":
-        return AnthropicLLM(settings.anthropic_api_key, fallback_model=settings.strong_model)
+        return AnthropicLLM(settings.anthropic_api_key, fallback_model=settings.strong_model,
+                            prompt_cache=settings.prompt_cache)
     if settings.llm_provider == "openai_compatible":
         return OpenAICompatibleLLM(settings.llm_base_url, settings.llm_api_key)
     raise ValueError("LLM_PROVIDER must be 'anthropic' or 'openai_compatible'")

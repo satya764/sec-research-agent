@@ -69,6 +69,7 @@ class Settings(BaseModel):
     # company: the ticker moves to the new CIK before it has filed a 10-K, so point it at the old filer.
     # Exxon: XOM moved to ExxonMobil Holdings Corp (CIK 2115436) in late 2026; 10-Ks are under 34088.
     company_aliases: str = "XOM=34088"
+    prompt_cache: bool = True  # Anthropic prompt caching; off only to measure what it saves
 
     @classmethod
     def from_env(cls) -> Settings:

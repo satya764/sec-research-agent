@@ -120,6 +120,25 @@ seconds. Good for development and private data; Haiku for anything a user waits 
 | 3 | 10 hard | 80% (8/10) | first hard set |
 | 4 | 3 failed | all pass | metric hint, newest-first values, "don't guess the year" |
 
+## Prompt caching
+
+Every step of the agent resends the same tools and system prompt, so the Anthropic client turns on prompt
+caching. Measured Dec 18 2026 on the 15 hardest golden questions (41 model calls), Claude Haiku 5.5, same
+questions with caching off and then on (`scripts/cache_bench.py`):
+
+| | Caching off | Caching on |
+| --- | --- | --- |
+| Input tokens | 111,684 | 111,555 |
+| Read from cache (0.1x price) | 0 | 54,361 |
+| Written to cache (1.25x price) | 0 | 56,357 |
+| Cost | $0.0149 | $0.0113 |
+| Median latency | 3.6 s | 3.5 s |
+
+**24% cheaper, no faster.** Smaller than the "up to 90%" you often read, and the table shows why: automatic
+caching re-caches the whole conversation at each step, so writes (at 1.25x) are almost as large as reads.
+With about 3 calls per question there isn't much reuse. Caching only the fixed part (tools and system prompt)
+should do better; that's the next thing to measure.
+
 ## Load test
 
 `scripts/loadtest.py`, 500 requests at concurrency 20 against one API process on a MacBook, Postgres state backend.

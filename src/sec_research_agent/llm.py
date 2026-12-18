@@ -51,12 +51,14 @@ class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     cost_usd: float = 0.0
 
     def add(self, resp: ChatResponse) -> None:
         self.input_tokens += resp.input_tokens
         self.output_tokens += resp.output_tokens
         self.cache_read_tokens += resp.cache_read_tokens
+        self.cache_write_tokens += resp.cache_write_tokens
         self.cost_usd += resp.cost_usd
 
 
@@ -86,7 +88,8 @@ def soften_tool_choice(system: str, tool_choice: dict[str, Any]) -> tuple[str, d
 
 
 class AnthropicLLM:
-    def __init__(self, api_key: str, fallback_model: str | None = None, max_retries: int = 3):
+    def __init__(self, api_key: str, fallback_model: str | None = None, max_retries: int = 3,
+                 prompt_cache: bool = True):
         import anthropic
 
         if not api_key:
@@ -95,6 +98,7 @@ class AnthropicLLM:
         self._client = anthropic.Anthropic(api_key=api_key, max_retries=max_retries)
         self._fallback = fallback_model
         self._no_forced_tools: set[str] = set()  # models that reject tool_choice any/tool
+        self._prompt_cache = prompt_cache
 
     def chat(self, *, model, system, messages, tools=None, tool_choice=None, max_tokens=1024):
         try:
@@ -120,10 +124,11 @@ class AnthropicLLM:
             "messages": messages,
             # room for thinking tokens on models that think by default; billing is per token used
             "max_tokens": max(max_tokens, 4096),
+        }
+        if self._prompt_cache:
             # automatic prompt caching: tools and system prompt repeat on every step, so later steps read them
             # from the cache at 0.1x the input price
-            "cache_control": {"type": "ephemeral"},
-        }
+            kwargs["cache_control"] = {"type": "ephemeral"}
         if tools:
             kwargs["tools"] = tools
         if tool_choice:

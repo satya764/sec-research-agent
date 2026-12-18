@@ -183,6 +183,7 @@ class Agent:
             input_tokens=run.usage.input_tokens,
             output_tokens=run.usage.output_tokens,
             cache_read_tokens=run.usage.cache_read_tokens,
+            cache_write_tokens=run.usage.cache_write_tokens,
             cost_usd=round(run.usage.cost_usd, 6),
             latency_ms=int((time.perf_counter() - run.started) * 1000),
             blocked=run.blocked,
