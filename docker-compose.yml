@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: sec_agent
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # local only: the password is the default
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +21,7 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/sec_agent
       STATE_BACKEND: postgres
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/app/data
     depends_on:

@@ -50,9 +50,30 @@ flowchart LR
 
 ## Results
 
-Golden set: 37 hand-verified questions over the latest Apple, Microsoft and NVIDIA 10-Ks: 21 single lookups,
-10 hard (margins, multi-year growth, cross-company comparisons), 3 narrative, 3 unanswerable.
-Every expected number was checked against the filing's financial statements.
+Golden set: 72 hand-verified questions over the latest 10-Ks of 8 companies (Apple, Microsoft, NVIDIA,
+JPMorgan, HCA, UnitedHealth, Walmart, Coca-Cola): lookups, multi-year growth, margins, cross-company
+comparisons, 3 narrative and 4 unanswerable. Every expected number was checked against the filing.
+72 questions is still a small set: read 100% as "no failures found yet", not a guarantee.
+
+**Dec 18 2026: 72 questions, 8 companies.** Added a bank (JPMorgan), a hospital operator (HCA), a health
+insurer (UnitedHealth), a retailer (Walmart) and Coca-Cola to Apple, Microsoft and Nvidia. Each new number was
+checked against the text of the 10-K it came from.
+
+| Metric (Claude Haiku 5.5, hybrid) | Value |
+| --- | --- |
+| Answer accuracy | **100%** (72/72) |
+| Citation correctness | 96% (65/68 graded) |
+| Refusal accuracy | 100% |
+| Retrieval recall@5 | 100% |
+| Cost per question | $0.0006 (about $0.04 for all 72) |
+| p95 latency | 4.0 s |
+
+The three citation misses: Microsoft's segments (as before), and two revenue-growth answers where the numbers
+are right but the judge didn't accept the cited facts as support for the computed percentage. Exxon Mobil was
+also tried and dropped: neither its filing text nor its XBRL facts loaded, a parsing gap still to fix.
+Raw records: [`evals/reports/claude-haiku-5-5-72q-2026-12-18.json`](evals/reports/claude-haiku-5-5-72q-2026-12-18.json).
+
+**Oct 31 2026: model comparison on the first 37 questions.**
 
 | Metric | Qwen3 8B, local | Claude Haiku 5.5 | Claude Sonnet 5.5 |
 | --- | --- | --- | --- |

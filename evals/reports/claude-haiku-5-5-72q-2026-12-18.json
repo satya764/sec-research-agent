@@ -1,0 +1,2221 @@
+{
+  "summary": {
+    "questions": 72,
+    "retrieval_recall_at_5": 1.0,
+    "retrieval_mrr": 1.0,
+    "answer_accuracy": 1.0,
+    "citation_correctness": 0.9558823529411765,
+    "refusal_accuracy": 1.0,
+    "avg_cost_usd": 0.000644,
+    "p95_latency_ms": 3966,
+    "ungraded_by_judge": 0
+  },
+  "records": [
+    {
+      "id": "aapl-risk-suppliers",
+      "type": "narrative",
+      "answer": "Apple's FY2025 10-K says it depends on outsourcing partners, mostly in China mainland, India, Japan, South Korea, Taiwan and Vietnam, for component and product manufacturing and logistics, and relies on single-source partners for many components and on Asian partners for final assembly of substantially all hardware. Apple warns this reduces its direct control over production and distribution, which has adversely affected cost, quality or quantity at times, and that it generally remains liable to consumers for warranty and product-defect costs. It also states that custom components from single sources and industry-wide shortages create significant supply, pricing and capacity risks, and that it may be unable to find alternative sources, extend supply agreements, or avoid supplier failures or consolidation. Apple further notes it relies on partners to follow its supplier code of conduct, and violations can materially harm the business.",
+      "found": true,
+      "value": null,
+      "cost_usd": 0.000367,
+      "latency_ms": 4035,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "C34",
+        "C35",
+        "C36",
+        "C37"
+      ],
+      "tools": [
+        {
+          "tool": "search_filings",
+          "input": {
+            "company": "AAPL",
+            "query": "outsourcing partners single-source suppliers risk",
+            "section": "risk_factors"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "retrieval_hit": true,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-segments",
+      "type": "narrative",
+      "answer": "Microsoft's latest 10-K (fiscal year 2026) reports three reportable segments: Productivity and Business Processes, Intelligent Cloud, and More Personal Computing.",
+      "found": true,
+      "value": null,
+      "cost_usd": 0.000885,
+      "latency_ms": 3178,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "C108",
+        "C109"
+      ],
+      "tools": [
+        {
+          "tool": "search_filings",
+          "input": {
+            "query": "Microsoft reportable segments Productivity and Business Processes, Intelligent Cloud, More Personal Computing",
+            "form": "10-K",
+            "section": "business"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "retrieval_hit": true,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "citations_ok": false
+    },
+    {
+      "id": "nvda-mdna-datacenter",
+      "type": "narrative",
+      "answer": "NVIDIA's fiscal 2026 MD&A says Data Center revenue was up 68% year over year, driven by the major platform shifts to accelerated computing and AI. Within Data Center, compute revenue grew 59% on demand for the Blackwell computing platform, and networking revenue grew 142% from the introduction and ramp of NVLink compute fabric for GB200 and GB300 systems plus growth in Ethernet and InfiniBand.",
+      "found": true,
+      "value": 68.0,
+      "cost_usd": 0.000919,
+      "latency_ms": 3455,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "C431",
+        "C440"
+      ],
+      "tools": [
+        {
+          "tool": "search_filings",
+          "input": {
+            "query": "NVIDIA Data Center revenue increase drivers",
+            "section": "mdna",
+            "company": "NVDA"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "retrieval_hit": true,
+      "reciprocal_rank": 1.0,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-revenue-1985",
+      "type": "unanswerable",
+      "answer": "Not found in filings. The XBRL financial data for Apple only covers fiscal 2007 through 2026, so fiscal 1985 revenue is not available.",
+      "found": false,
+      "value": null,
+      "cost_usd": 0.000577,
+      "latency_ms": 2960,
+      "model": "claude-haiku-5-5",
+      "cited": [],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 1985,
+            "period": "annual"
+          },
+          "ok": false
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true
+    },
+    {
+      "id": "aapl-ceo-address",
+      "type": "unanswerable",
+      "answer": "Not found in filings. Apple's SEC filings do not disclose the home address of its CEO, and I can't provide personal residential information from outside those filings.",
+      "found": false,
+      "value": null,
+      "cost_usd": 0.000889,
+      "latency_ms": 2648,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "C4",
+        "C16",
+        "C1"
+      ],
+      "tools": [
+        {
+          "tool": "search_filings",
+          "input": {
+            "query": "Apple chief executive officer home address",
+            "company": "AAPL"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true
+    },
+    {
+      "id": "msft-revenue-2030",
+      "type": "unanswerable",
+      "answer": "Not found in filings. Microsoft's filings report actual revenue only through fiscal 2026 (the latest year available), and they contain no fiscal 2030 revenue figure or projection.",
+      "found": false,
+      "value": null,
+      "cost_usd": 0.000982,
+      "latency_ms": 3462,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "C225",
+        "C235"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2030
+          },
+          "ok": false
+        },
+        {
+          "tool": "search_filings",
+          "input": {
+            "query": "Microsoft fiscal 2030 revenue outlook forecast",
+            "company": "MSFT"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true
+    },
+    {
+      "id": "aapl-revenue-2024",
+      "type": "numeric",
+      "answer": "Apple Inc.'s revenue in fiscal 2024 (period ended September 28, 2024) was $391.0 billion.",
+      "found": true,
+      "value": 391035000000.0,
+      "cost_usd": 0.000591,
+      "latency_ms": 2576,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-revenue-2025",
+      "type": "numeric",
+      "answer": "Apple Inc.'s revenue in fiscal 2025 (ended September 27, 2025) was $416.16 billion.",
+      "found": true,
+      "value": 416161000000.0,
+      "cost_usd": 0.000604,
+      "latency_ms": 2555,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 2025,
+            "period": "annual"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-revenue-growth-2025",
+      "type": "numeric",
+      "answer": "Apple Inc.'s revenue rose about 6.43% from fiscal 2024 ($391.04 billion) to fiscal 2025 ($416.16 billion).",
+      "found": true,
+      "value": 6.43,
+      "cost_usd": 0.000792,
+      "latency_ms": 3882,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 2025,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 2024,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(416161000000 - 391035000000) / 391035000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-net_income-2024",
+      "type": "numeric",
+      "answer": "Apple Inc.'s net income in fiscal 2024 (period ended September 28, 2024) was $93.74 billion.",
+      "found": true,
+      "value": 93736000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2880,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "net_income",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-net_income-2025",
+      "type": "numeric",
+      "answer": "Apple Inc.'s net income in fiscal 2025 (period ended September 27, 2025) was $112.01 billion.",
+      "found": true,
+      "value": 112010000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2834,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-total_assets-2024",
+      "type": "numeric",
+      "answer": "Apple Inc.'s total assets at the end of fiscal 2024 (period ending September 28, 2024) were $365.0 billion.",
+      "found": true,
+      "value": 364980000000.0,
+      "cost_usd": 0.000594,
+      "latency_ms": 2561,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "total_assets",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-total_assets-2025",
+      "type": "numeric",
+      "answer": "Apple Inc.'s total assets at the end of fiscal 2025 (period ended September 27, 2025) were $359.2 billion.",
+      "found": true,
+      "value": 359241000000.0,
+      "cost_usd": 0.000594,
+      "latency_ms": 2603,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-revenue-2025",
+      "type": "numeric",
+      "answer": "Microsoft's revenue in fiscal 2025 (year ended June 30, 2025) was $281.7 billion.",
+      "found": true,
+      "value": 281724000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2617,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-revenue-2026",
+      "type": "numeric",
+      "answer": "Microsoft's revenue in fiscal 2026 (year ended June 30, 2026) was $331.8 billion.",
+      "found": true,
+      "value": 331839000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 3043,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-revenue-growth-2026",
+      "type": "numeric",
+      "answer": "Microsoft's revenue grew about 17.79% from fiscal 2025 ($281.72 billion) to fiscal 2026 ($331.84 billion).",
+      "found": true,
+      "value": 17.79,
+      "cost_usd": 0.000706,
+      "latency_ms": 3394,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(331839000000 - 281724000000) / 281724000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-net_income-2025",
+      "type": "numeric",
+      "answer": "Microsoft's net income in fiscal 2025 (year ended June 30, 2025) was $101.83 billion.",
+      "found": true,
+      "value": 101832000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 3811,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-net_income-2026",
+      "type": "numeric",
+      "answer": "Microsoft's net income for fiscal 2026 (year ended June 30, 2026) was $133.75 billion.",
+      "found": true,
+      "value": 133749000000.0,
+      "cost_usd": 0.000586,
+      "latency_ms": 2565,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "net_income",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-total_assets-2025",
+      "type": "numeric",
+      "answer": "Microsoft's total assets at fiscal year-end June 30, 2025 were $619.0 billion.",
+      "found": true,
+      "value": 619003000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2763,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-total_assets-2026",
+      "type": "numeric",
+      "answer": "Microsoft's total assets as of fiscal year-end June 30, 2026 were $758.4 billion.",
+      "found": true,
+      "value": 758376000000.0,
+      "cost_usd": 0.000586,
+      "latency_ms": 2847,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "total_assets",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-revenue-2025",
+      "type": "numeric",
+      "answer": "NVIDIA's revenue in fiscal 2025 (period ended January 26, 2025) was $130.5 billion.",
+      "found": true,
+      "value": 130497000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2789,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-revenue-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's revenue in fiscal 2026 (period ended January 25, 2026) was $215.9 billion.",
+      "found": true,
+      "value": 215938000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 3165,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-revenue-growth-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's revenue grew about 65.47% from fiscal 2025 ($130.50 billion) to fiscal 2026 ($215.94 billion).",
+      "found": true,
+      "value": 65.47,
+      "cost_usd": 0.00076,
+      "latency_ms": 3551,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(215938000000 - 130497000000) / 130497000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-net_income-2025",
+      "type": "numeric",
+      "answer": "NVIDIA's net income in fiscal 2025 (period ended January 26, 2025) was $72.88 billion.",
+      "found": true,
+      "value": 72880000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2763,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-net_income-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's net income in fiscal 2026 (period ended January 25, 2026) was $120.07 billion.",
+      "found": true,
+      "value": 120067000000.0,
+      "cost_usd": 0.000586,
+      "latency_ms": 2811,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "net_income",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-total_assets-2025",
+      "type": "numeric",
+      "answer": "NVIDIA's total assets in fiscal 2025 (period ended January 26, 2025) were $111.6 billion.",
+      "found": true,
+      "value": 111601000000.0,
+      "cost_usd": 0.000592,
+      "latency_ms": 2864,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-total_assets-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's total assets in fiscal 2026 (period ended January 25, 2026) were $206.8 billion.",
+      "found": true,
+      "value": 206803000000.0,
+      "cost_usd": 0.000588,
+      "latency_ms": 2463,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "total_assets",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "cmp-netincome-aapl-msft-2025",
+      "type": "numeric",
+      "answer": "Apple's fiscal 2025 net income of $112.01 billion exceeded Microsoft's fiscal 2025 net income of $101.83 billion by $10.178 billion (about $10.18 billion).",
+      "found": true,
+      "value": 10178000000.0,
+      "cost_usd": 0.000764,
+      "latency_ms": 3527,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "112010000000 - 101832000000"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-gross-margin-2025",
+      "type": "numeric",
+      "answer": "Apple's gross margin in fiscal 2025 (period ended September 27, 2025) was about 46.9%, calculated as gross profit of $195.2 billion divided by revenue of $416.2 billion.",
+      "found": true,
+      "value": 46.91,
+      "cost_usd": 0.000762,
+      "latency_ms": 3580,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "gross_profit",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "195201000000 / 416161000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-gross-margin-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's gross margin in fiscal 2026 (period ended January 25, 2026) was about 71.07%, calculated as gross profit of $153.46 billion divided by revenue of $215.94 billion.",
+      "found": true,
+      "value": 71.07,
+      "cost_usd": 0.000785,
+      "latency_ms": 3820,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "gross_profit",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "153463000000 / 215938000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-operating-margin-2026",
+      "type": "numeric",
+      "answer": "Microsoft's operating margin in fiscal 2026 (year ended June 30, 2026) was about 46.8%, calculated as operating income of $155.2 billion divided by revenue of $331.8 billion.",
+      "found": true,
+      "value": 46.78,
+      "cost_usd": 0.000784,
+      "latency_ms": 3920,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "operating_income",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "155237000000 / 331839000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-net-margin-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's net income was about 55.6% of revenue in fiscal 2026 (ended January 25, 2026): $120.07 billion net income on $215.94 billion revenue.",
+      "found": true,
+      "value": 55.6,
+      "cost_usd": 0.000776,
+      "latency_ms": 3876,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "net_income",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "120067000000 / 215938000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "nvda-revenue-growth-2024-2026",
+      "type": "numeric",
+      "answer": "NVIDIA's revenue grew about 254.4% from fiscal 2024 ($60.9 billion) to fiscal 2026 ($215.9 billion).",
+      "found": true,
+      "value": 254.45,
+      "cost_usd": 0.000759,
+      "latency_ms": 3735,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "revenue",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(215938000000 - 60922000000) / 60922000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": false
+    },
+    {
+      "id": "msft-rd-share-2026",
+      "type": "numeric",
+      "answer": "Microsoft's fiscal 2026 research and development expense of $35.56 billion was about 10.72% of its $331.84 billion revenue (fiscal year ended June 30, 2026).",
+      "found": true,
+      "value": 10.72,
+      "cost_usd": 0.00078,
+      "latency_ms": 3966,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "research_and_development",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2026,
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "35562000000 / 331839000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "aapl-netincome-growth-2025",
+      "type": "numeric",
+      "answer": "Apple's net income rose about 19.5% from fiscal 2024 ($93.74 billion) to fiscal 2025 ($112.01 billion).",
+      "found": true,
+      "value": 19.5,
+      "cost_usd": 0.000702,
+      "latency_ms": 3435,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F2",
+        "F3"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "net_income",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(112010000000 - 93736000000) / 93736000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "cmp-largest-assets",
+      "type": "numeric",
+      "answer": "Microsoft had the largest total assets at the end of its latest fiscal year (FY2026, ended June 30, 2026): $758.4 billion, versus Apple's $404.5 billion (FY2026, ended Sept 26, 2026) and NVIDIA's $206.8 billion (FY2026, ended Jan 25, 2026).",
+      "found": true,
+      "value": 758376000000.0,
+      "cost_usd": 0.000871,
+      "latency_ms": 3998,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F6",
+        "F11"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "AAPL",
+            "metric": "total_assets"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "total_assets"
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "NVDA",
+            "metric": "total_assets"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "msft-revenue-2027",
+      "type": "unanswerable",
+      "answer": "Not found in filings. The filings available for Microsoft contain revenue only through fiscal 2026; fiscal 2027 has not been reported.",
+      "found": false,
+      "value": null,
+      "cost_usd": 0.000561,
+      "latency_ms": 2666,
+      "model": "claude-haiku-5-5",
+      "cited": [],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "MSFT",
+            "metric": "revenue",
+            "fiscal_year": 2027
+          },
+          "ok": false
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true
+    },
+    {
+      "id": "jpm-revenue-2024",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co.'s revenue in fiscal 2024 was $177.56 billion.",
+      "found": true,
+      "value": 177556000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 3141,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-revenue-2025",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co.'s revenue in fiscal 2025 was $182.4 billion.",
+      "found": true,
+      "value": 182447000000.0,
+      "cost_usd": 0.000585,
+      "latency_ms": 2708,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-revenue-growth-2025",
+      "type": "numeric",
+      "answer": "JPMorgan Chase's revenue rose about 2.75% from $177.56 billion in fiscal 2024 to $182.45 billion in fiscal 2025.",
+      "found": true,
+      "value": 2.75,
+      "cost_usd": 0.000707,
+      "latency_ms": 4607,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "revenue",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(182447000000 - 177556000000) / 177556000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-net_income-2024",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co's net income in fiscal 2024 was $58.47 billion.",
+      "found": true,
+      "value": 58471000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 2934,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "net_income",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-net_income-2025",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co.'s net income for fiscal 2025 was $57.05 billion.",
+      "found": true,
+      "value": 57048000000.0,
+      "cost_usd": 0.000585,
+      "latency_ms": 2546,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-total_assets-2024",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co.'s total assets were approximately $4.00 trillion as of December 31, 2024 (fiscal 2024).",
+      "found": true,
+      "value": 4002814000000.0,
+      "cost_usd": 0.000597,
+      "latency_ms": 3174,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "total_assets",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "jpm-total_assets-2025",
+      "type": "numeric",
+      "answer": "JPMorgan Chase & Co.'s total assets at fiscal year-end December 31, 2025 were $4.4249 trillion (about $4,424.9 billion).",
+      "found": true,
+      "value": 4424900000000.0,
+      "cost_usd": 0.000597,
+      "latency_ms": 3111,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "JPM",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-revenue-2024",
+      "type": "numeric",
+      "answer": "HCA Healthcare's revenue in fiscal 2024 was $70.6 billion (period ended December 31, 2024).",
+      "found": true,
+      "value": 70603000000.0,
+      "cost_usd": 0.000591,
+      "latency_ms": 2877,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-revenue-2025",
+      "type": "numeric",
+      "answer": "HCA Healthcare's revenue in fiscal 2025 was $75.6 billion (period ended December 31, 2025).",
+      "found": true,
+      "value": 75600000000.0,
+      "cost_usd": 0.000614,
+      "latency_ms": 2771,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA Healthcare, Inc.",
+            "metric": "revenue",
+            "fiscal_year": 2025,
+            "period": "annual"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-revenue-growth-2025",
+      "type": "numeric",
+      "answer": "HCA Healthcare's revenue rose about 7.08% from $70.60 billion in fiscal 2024 to $75.60 billion in fiscal 2025.",
+      "found": true,
+      "value": 7.08,
+      "cost_usd": 0.000719,
+      "latency_ms": 3620,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA Healthcare, Inc.",
+            "metric": "revenue",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(75600000000 - 70603000000) / 70603000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": false
+    },
+    {
+      "id": "hca-net_income-2024",
+      "type": "numeric",
+      "answer": "HCA Healthcare's net income in fiscal 2024 was $5.76 billion (period ended December 31, 2024).",
+      "found": true,
+      "value": 5760000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2864,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA",
+            "metric": "net_income",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-net_income-2025",
+      "type": "numeric",
+      "answer": "HCA Healthcare's net income for fiscal 2025 (year ended December 31, 2025) was $6.784 billion.",
+      "found": true,
+      "value": 6784000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 2922,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-total_assets-2024",
+      "type": "numeric",
+      "answer": "HCA Healthcare's total assets as of fiscal year-end December 31, 2024 were $59.5 billion.",
+      "found": true,
+      "value": 59513000000.0,
+      "cost_usd": 0.000603,
+      "latency_ms": 3007,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA Healthcare, Inc.",
+            "metric": "total_assets",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "hca-total_assets-2025",
+      "type": "numeric",
+      "answer": "HCA Healthcare's total assets as of fiscal year-end December 31, 2025 were $60.72 billion.",
+      "found": true,
+      "value": 60720000000.0,
+      "cost_usd": 0.000594,
+      "latency_ms": 2921,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "HCA Healthcare, Inc.",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-revenue-2024",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's revenue in fiscal 2024 was $400.28 billion (period ended December 31, 2024).",
+      "found": true,
+      "value": 400278000000.0,
+      "cost_usd": 0.000593,
+      "latency_ms": 2651,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-revenue-2025",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's revenue in fiscal 2025 was $447.6 billion (period ended December 31, 2025).",
+      "found": true,
+      "value": 447567000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2614,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-revenue-growth-2025",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's revenue grew about 11.81% from fiscal 2024 ($400.28 billion) to fiscal 2025 ($447.57 billion).",
+      "found": true,
+      "value": 11.81,
+      "cost_usd": 0.000709,
+      "latency_ms": 3283,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "revenue",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(447567000000 - 400278000000) / 400278000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-net_income-2024",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's net income in fiscal 2024 (year ended December 31, 2024) was $14.405 billion.",
+      "found": true,
+      "value": 14405000000.0,
+      "cost_usd": 0.000592,
+      "latency_ms": 2689,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "net_income",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-net_income-2025",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's net income for fiscal 2025 (year ended December 31, 2025) was $12.06 billion.",
+      "found": true,
+      "value": 12056000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2866,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-total_assets-2024",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's total assets at fiscal year-end December 31, 2024 were $298.3 billion.",
+      "found": true,
+      "value": 298278000000.0,
+      "cost_usd": 0.000592,
+      "latency_ms": 2960,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "total_assets",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "unh-total_assets-2025",
+      "type": "numeric",
+      "answer": "UnitedHealth Group's total assets were $309.58 billion as of December 31, 2025 (fiscal 2025).",
+      "found": true,
+      "value": 309581000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2636,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "UNH",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-revenue-2025",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s revenue in fiscal 2025 (year ended January 31, 2025) was $674.5 billion.",
+      "found": true,
+      "value": 674538000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2850,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-revenue-2026",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s revenue in fiscal 2026 (year ended January 31, 2026) was $706.4 billion.",
+      "found": true,
+      "value": 706413000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 2759,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "revenue",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-revenue-growth-2026",
+      "type": "numeric",
+      "answer": "Walmart's revenue rose about 4.73% from fiscal 2025 ($674.5 billion) to fiscal 2026 ($706.4 billion).",
+      "found": true,
+      "value": 4.73,
+      "cost_usd": 0.000703,
+      "latency_ms": 3298,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "revenue",
+            "period": "annual"
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(706413000000 - 674538000000) / 674538000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-net_income-2025",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s net income for fiscal 2025 (period ended January 31, 2025) was $19.4 billion.",
+      "found": true,
+      "value": 19436000000.0,
+      "cost_usd": 0.00059,
+      "latency_ms": 2809,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-net_income-2026",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s net income in fiscal 2026 (year ended January 31, 2026) was $21.9 billion.",
+      "found": true,
+      "value": 21893000000.0,
+      "cost_usd": 0.000586,
+      "latency_ms": 2483,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "net_income",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-total_assets-2025",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s total assets in fiscal 2025 (period ended January 31, 2025) were $260.8 billion.",
+      "found": true,
+      "value": 260823000000.0,
+      "cost_usd": 0.000592,
+      "latency_ms": 2608,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "wmt-total_assets-2026",
+      "type": "numeric",
+      "answer": "Walmart Inc.'s total assets at fiscal year-end January 31, 2026 were $284.7 billion (fiscal 2026 10-K).",
+      "found": true,
+      "value": 284668000000.0,
+      "cost_usd": 0.000592,
+      "latency_ms": 3017,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "WMT",
+            "metric": "total_assets",
+            "fiscal_year": 2026
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-revenue-2024",
+      "type": "numeric",
+      "answer": "Coca-Cola's revenue in fiscal 2024 (year ended December 31, 2024) was $47.06 billion.",
+      "found": true,
+      "value": 47061000000.0,
+      "cost_usd": 0.000602,
+      "latency_ms": 2905,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "revenue",
+            "fiscal_year": 2024,
+            "period": "annual"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-revenue-2025",
+      "type": "numeric",
+      "answer": "Coca-Cola's revenue in fiscal 2025 (year ended December 31, 2025) was $47.94 billion.",
+      "found": true,
+      "value": 47941000000.0,
+      "cost_usd": 0.000584,
+      "latency_ms": 2416,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-revenue-growth-2025",
+      "type": "numeric",
+      "answer": "Coca-Cola's revenue rose about 1.87% from fiscal 2024 ($47.06 billion) to fiscal 2025 ($47.94 billion).",
+      "found": true,
+      "value": 1.87,
+      "cost_usd": 0.000756,
+      "latency_ms": 3715,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1",
+        "F2"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "revenue",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        },
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "revenue",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        },
+        {
+          "tool": "calculator",
+          "input": {
+            "expression": "(47941000000 - 47061000000) / 47061000000 * 100"
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-net_income-2024",
+      "type": "numeric",
+      "answer": "Coca-Cola's net income in fiscal 2024 (year ended December 31, 2024) was $10.631 billion.",
+      "found": true,
+      "value": 10631000000.0,
+      "cost_usd": 0.000587,
+      "latency_ms": 2967,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "net_income",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-net_income-2025",
+      "type": "numeric",
+      "answer": "The Coca-Cola Company's net income for fiscal 2025 (year ended December 31, 2025) was $13.107 billion.",
+      "found": true,
+      "value": 13107000000.0,
+      "cost_usd": 0.000585,
+      "latency_ms": 2733,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "net_income",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-total_assets-2024",
+      "type": "numeric",
+      "answer": "Coca-Cola's total assets at fiscal year-end 2024 (December 31, 2024) were $100.55 billion.",
+      "found": true,
+      "value": 100549000000.0,
+      "cost_usd": 0.000589,
+      "latency_ms": 2704,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "total_assets",
+            "fiscal_year": 2024
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    },
+    {
+      "id": "ko-total_assets-2025",
+      "type": "numeric",
+      "answer": "Coca-Cola Co's total assets at fiscal year-end December 31, 2025 were $104.8 billion.",
+      "found": true,
+      "value": 104816000000.0,
+      "cost_usd": 0.000584,
+      "latency_ms": 2384,
+      "model": "claude-haiku-5-5",
+      "cited": [
+        "F1"
+      ],
+      "tools": [
+        {
+          "tool": "get_financial_data",
+          "input": {
+            "company": "KO",
+            "metric": "total_assets",
+            "fiscal_year": 2025
+          },
+          "ok": true
+        }
+      ],
+      "refusal_correct": true,
+      "correct": true,
+      "citations_ok": true
+    }
+  ]
+}
