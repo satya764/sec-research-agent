@@ -65,6 +65,10 @@ class Settings(BaseModel):
     answer_cache_seconds: int = 3600
     review_low_confidence: bool = True  # hold answers with missing or unretrieved sources for a person
     slack_webhook_url: str = ""  # Slack incoming webhook: reviewers get a message for each held answer
+    # Ticker=CIK pairs that override SEC's ticker map. For companies that reorganized under a new holding
+    # company: the ticker moves to the new CIK before it has filed a 10-K, so point it at the old filer.
+    # Exxon: XOM moved to ExxonMobil Holdings Corp (CIK 2115436) in late 2026; 10-Ks are under 34088.
+    company_aliases: str = "XOM=34088"
 
     @classmethod
     def from_env(cls) -> Settings:

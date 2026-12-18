@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import os
 import tempfile
 import threading
@@ -31,6 +32,15 @@ class CompanyNotFound(LookupError):
     pass
 
 
+_SUFFIXES = re.compile(r"\b(corporation|corp|incorporated|inc|company|co|ltd|plc)\b")
+
+
+def _plain_name(name: str) -> str:
+    """'Exxon Mobil Corporation', 'EXXON MOBIL CORP' and 'Exxon Mobil Corp.' all become 'exxon mobil'."""
+    words = _SUFFIXES.sub(" ", re.sub(r"[^a-z0-9& ]+", " ", name.lower()))
+    return " ".join(words.split()).strip(" &")
+
+
 class SecClient:
     def __init__(
         self,
@@ -38,6 +48,7 @@ class SecClient:
         cache_dir: Path | None = None,
         transport: httpx.BaseTransport | None = None,
         min_interval: float = 0.12,
+        aliases: dict[str, str] | None = None,
     ) -> None:
         if not user_agent or "@" not in user_agent:
             raise ValueError("Set SEC_USER_AGENT to 'Your Name your@email.com' (SEC requires it).")
@@ -55,6 +66,7 @@ class SecClient:
         self._rate_lock = threading.Lock()
         self._tickers_lock = threading.Lock()  # separate from _rate_lock, which _get takes itself
         self._tickers: dict[str, Company] | None = None
+        self._aliases = {t.strip().upper(): c.strip() for t, c in (aliases or {}).items()}
 
     # ---- HTTP -------------------------------------------------------------
 
@@ -119,6 +131,10 @@ class SecClient:
                     )
                     for row in raw.values()
                 }
+                for ticker, cik in self._aliases.items():
+                    cik = cik.zfill(10)
+                    name = self.submissions(cik).get("name") or ticker
+                    self._tickers[ticker] = Company(cik=cik, ticker=ticker, name=name)
             return self._tickers
 
     def lookup(self, query: str) -> Company:
@@ -134,9 +150,17 @@ class SecClient:
             for company in tickers.values():
                 if company.cik == cik:
                     return company
-        name = q.lower()
-        matches = [c for c in tickers.values() if c.name.lower().startswith(name)]
-        matches = matches or [c for c in tickers.values() if name in c.name.lower()]
+            # Not in the ticker map: older filers drop out of it, e.g. when a company reorganizes under
+            # a new holding company and the ticker moves to the new CIK. Their filings are still on EDGAR.
+            try:
+                sub = self.submissions(cik)
+            except httpx.HTTPStatusError as err:
+                raise CompanyNotFound(f"No SEC registrant with CIK {query}") from err
+            ticker = (sub.get("tickers") or [f"CIK{int(cik)}"])[0].upper()
+            return Company(cik=cik, ticker=ticker, name=sub.get("name") or f"CIK {int(cik)}")
+        name = _plain_name(q)
+        matches = [c for c in tickers.values() if _plain_name(c.name).startswith(name)]
+        matches = matches or [c for c in tickers.values() if name in _plain_name(c.name)]
         if not matches:
             raise CompanyNotFound(f"No SEC registrant matches '{query}'")
         return min(matches, key=lambda c: len(c.name))

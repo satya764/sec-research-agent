@@ -11,7 +11,8 @@ def build_sec(settings: Settings | None = None):
     from .sec_client import SecClient
 
     settings = settings or get_settings()
-    return SecClient(settings.sec_user_agent, cache_dir=settings.cache_dir)
+    aliases = dict(pair.split("=", 1) for pair in settings.company_aliases.split(",") if "=" in pair)
+    return SecClient(settings.sec_user_agent, cache_dir=settings.cache_dir, aliases=aliases)
 
 
 def build_embedder(settings: Settings | None = None):

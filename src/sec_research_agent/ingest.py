@@ -14,6 +14,10 @@ from .sec_client import SecClient
 log = logging.getLogger(__name__)
 
 
+class NoFilings(LookupError):
+    """The company exists but has none of the requested forms on EDGAR."""
+
+
 def ingest_company(
     query: str,
     sec: SecClient,
@@ -25,8 +29,14 @@ def ingest_company(
 ) -> int:
     company = sec.lookup(query)
     sec.company_facts(company.cik)  # warm the facts cache
+    filings = sec.list_filings(company, forms, limit)
+    if not filings:
+        raise NoFilings(
+            f"{company.name} (CIK {company.cik_int}) has no {'/'.join(forms)} on EDGAR. If it reorganized "
+            f"recently, its history is under the old company: pass that CIK instead of the ticker."
+        )
     total = 0
-    for filing in sec.list_filings(company, forms, limit):
+    for filing in filings:
         if not force and store.has_filing(filing.accession):
             log.info("skip %s %s %s (already stored)", company.ticker, filing.form, filing.filing_date)
             continue

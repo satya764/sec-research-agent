@@ -86,3 +86,38 @@ def test_requests_spaced_across_threads():
         th.join()
     gaps = [b - a for a, b in pairwise(sorted(times))]
     assert min(gaps) >= 0.03  # without the lock, parallel requests land almost together
+
+
+def test_cik_missing_from_ticker_map_is_looked_up_on_edgar():
+    """A company that reorganized under a new holding company: the ticker now points at the new CIK,
+    the old one with all the 10-K history is gone from the ticker map but still on EDGAR."""
+    def handler(request):
+        if request.url.path.endswith("company_tickers.json"):
+            return httpx.Response(200, json={"0": {"cik_str": 2115436, "ticker": "XOM",
+                                                   "title": "ExxonMobil Holdings Corp"}})
+        if request.url.path.endswith("CIK0000034088.json"):
+            return httpx.Response(200, json={"name": "EXXON MOBIL CORP", "tickers": [], **SUBMISSIONS})
+        return httpx.Response(404)
+
+    sec = SecClient("Test Person test@example.com", transport=httpx.MockTransport(handler), min_interval=0)
+    old = sec.lookup("34088")
+    assert (old.cik, old.name, old.ticker) == ("0000034088", "EXXON MOBIL CORP", "CIK34088")
+    assert sec.lookup("XOM").cik == "0002115436"
+    with pytest.raises(CompanyNotFound):
+        sec.lookup("99999")
+
+
+def test_alias_points_a_moved_ticker_at_the_old_filer():
+    def handler(request):
+        if request.url.path.endswith("company_tickers.json"):
+            return httpx.Response(200, json={"0": {"cik_str": 2115436, "ticker": "XOM",
+                                                   "title": "ExxonMobil Holdings Corp"}})
+        if request.url.path.endswith("CIK0000034088.json"):
+            return httpx.Response(200, json={"name": "EXXON MOBIL CORP", **SUBMISSIONS})
+        return httpx.Response(404)
+
+    sec = SecClient("Test Person test@example.com", transport=httpx.MockTransport(handler), min_interval=0,
+                    aliases={"xom": "34088"})
+    for query in ("XOM", "Exxon Mobil Corp", "Exxon Mobil Corporation", "34088"):
+        co = sec.lookup(query)
+        assert (co.cik, co.ticker) == ("0000034088", "XOM"), query
