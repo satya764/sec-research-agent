@@ -39,14 +39,16 @@ earnings season and have no dedicated AI engineer.
 | Guardrails before the model | PII redaction and prompt-injection checks |
 | Cheap model by default, strong model kept as an option | The evals decide, not a guess |
 | MCP server | The team can use it from Claude Desktop or any MCP client, not a new app |
-| Human review for answers it can't back up | An answer with no sources, or a source it never retrieved, waits for an analyst to approve or reject it; the asker sees only why it's waiting; reviewers get a Slack message |
+| Human review for answers it can't back up | An answer with no sources, or a source it never retrieved, waits for an analyst to approve or reject it; the asker sees only why it's waiting; reviewers approve or reject from buttons in Slack |
 
 ## How I proved it
 
-- **Hand-checked eval set:** 37 questions over Apple, Microsoft and NVIDIA 10-Ks (lookups, multi-step math,
-  narrative, unanswerable). Claude Haiku: 37/37 correct, 97% citation correctness, 100% refusal accuracy,
-  100% retrieval recall@5. It's a small set, so 100% means no failures found yet.
-- **Cost:** Haiku matched Sonnet on all 37 at about 1/18 the cost: $0.0009 per question, 4.9 s p95.
+- **Hand-checked eval set:** 79 questions over 9 companies' 10-Ks: Apple, Microsoft, NVIDIA, JPMorgan, HCA,
+  UnitedHealth, Exxon Mobil, Walmart, Coca-Cola (lookups, multi-step math, narrative, unanswerable). Claude
+  Haiku: 79/79 correct, 99% citation correctness, 100% refusal accuracy, 100% retrieval recall@5. Still a
+  small set, so 100% means no failures found yet.
+- **Cost:** on the first 37 questions Haiku matched Sonnet at about 1/18 the cost. On all 79: $0.0007 per
+  question, 3.9 s p95. Prompt caching of the tools and system prompt cut cost a further 43% (measured).
 - **Quality gate:** CI runs the evals and blocks any change that drops accuracy below 80%.
 - **Load:** 124 requests/s with 0 errors on one API process (fact lookups and cached answers; model time
   not included).
@@ -60,10 +62,12 @@ earnings season and have no dedicated AI engineer.
 - Page footers and table-of-contents links leaked into search chunks; fixed with a line filter (0 left).
 - The citation judge saw only the first 1,000 characters of each passage and flagged a correct answer; it now
   sees the full passage.
+- Adding Exxon stored 0 chunks and printed it like success: its ticker had moved to a new holding company with
+  no 10-K yet. Ingest now fails loudly, and a moved ticker can be pointed at the old filer.
 
 ## What I'd do next for this team
 
-1. **Ask and approve from Slack:** questions as a Slack command and one-click approve buttons (needs the hosted version).
-2. **A bigger eval set** from the team's own real questions (about 100), graded by exact match for numbers.
+1. **Ask from Slack:** questions as a Slack command (approve / reject buttons are already in).
+2. **Eval questions from the team itself:** their real questions, graded by exact match for numbers.
 3. **"What changed" alerts** when a covered company files a new 10-Q.
 4. **More companies**, starting with the team's watchlist.

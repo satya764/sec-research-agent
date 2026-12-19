@@ -5,7 +5,8 @@ Ask a question about a public company. Get an answer built from its 10-K and 10-
 SEC chatbots aren't new. This one is built around proving its answers: numbers come only from the SEC's XBRL data,
 every claim is checked against the passage it cites, and a hand-verified eval set decides which model runs it.
 
-> Status: working end to end on Apple, Microsoft and NVIDIA 10-Ks, runs free on a laptop. Oct 2026 – Jan 2027.
+> Status: v1.0. Tested on 79 hand-checked questions over 9 companies (tech, a bank, a hospital operator, an
+> insurer, energy, retail, consumer); runs free on a laptop with a local model, or on Claude Haiku.
 
 Built as a forward deployed engineering project: scoped like a customer engagement, then proved with evals.
 Read the [case study](docs/case-study.md).
