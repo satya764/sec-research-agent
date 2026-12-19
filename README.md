@@ -25,7 +25,7 @@ Read the [case study](docs/case-study.md).
   `SLACK_SIGNING_SECRET` set, the message has Approve / Reject buttons: clicks are checked against Slack's
   signature (forged or replayed clicks are refused) and the message updates to show who decided
 
-  ![Slack message for an answer held for review](docs/slack-review.png)
+  ![Slack: one answer approved from the button, one waiting with Approve / Reject](docs/slack-review.png)
 
 - Routes simple questions to a cheap model, hard ones to a strong model, with a fallback model on API errors
 - Redacts personal data and blocks prompt injection before anything reaches a model
