@@ -122,22 +122,22 @@ seconds. Good for development and private data; Haiku for anything a user waits 
 
 ## Prompt caching
 
-Every step of the agent resends the same tools and system prompt, so the Anthropic client turns on prompt
-caching. Measured Dec 18 2026 on the 15 hardest golden questions (41 model calls), Claude Haiku 5.5, same
-questions with caching off and then on (`scripts/cache_bench.py`):
+Every step of the agent resends the same tools and system prompt, so the Anthropic client uses prompt
+caching. Measured Dec 18 2026 with `scripts/cache_bench.py`: the 15 hardest golden questions (41 model
+calls), Claude Haiku 5.5, run with caching off, with automatic caching of the whole conversation, and with
+caching of the fixed prefix only (tools + system prompt). Three runs:
 
-| | Caching off | Caching on |
-| --- | --- | --- |
-| Input tokens | 111,684 | 111,555 |
-| Read from cache (0.1x price) | 0 | 54,361 |
-| Written to cache (1.25x price) | 0 | 56,357 |
-| Cost | $0.0149 | $0.0113 |
-| Median latency | 3.6 s | 3.5 s |
+| Run | Off | Auto (whole conversation) | Static (tools + system) |
+| --- | --- | --- | --- |
+| 1 | $0.0149 | $0.0113 (24% cheaper) | not built yet |
+| 2 | $0.0149 | $0.0051 (66% cheaper) | $0.0084 (43% cheaper) |
+| 3 | $0.0149 | $0.0114 (23% cheaper) | $0.0084 (43% cheaper) |
 
-**24% cheaper, no faster.** Smaller than the "up to 90%" you often read, and the table shows why: automatic
-caching re-caches the whole conversation at each step, so writes (at 1.25x) are almost as large as reads.
-With about 3 calls per question there isn't much reuse. Caching only the fixed part (tools and system prompt)
-should do better; that's the next thing to measure.
+**Decision: static, the default.** It gave the same numbers both times (73,088 tokens read from cache,
+2,277 written). Auto swung from 23% to 66%: in runs 1 and 3 it wrote about 56,000 tokens to the cache at
+1.25x the price, as many as it read back; in run 2 it wrote 1,428. Why it varies isn't visible from the
+client side. A predictable 43% beats a saving that might be 23% or 66%. Latency didn't change (3.2-3.6 s
+median in every mode).
 
 ## Load test
 

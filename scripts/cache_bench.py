@@ -1,4 +1,4 @@
-"""Measure what prompt caching saves: the same questions with caching off, then on.
+"""Measure what prompt caching saves: the same questions with caching off, auto and static.
 
     uv run python scripts/cache_bench.py --limit 15
 
@@ -24,7 +24,7 @@ def pick(path: str, limit: int) -> list[str]:
     return [r["question"] for r in (hard + rest)[:limit]]
 
 
-def run(questions: list[str], cache: bool) -> dict:
+def run(questions: list[str], cache: str) -> dict:
     settings = get_settings().model_copy(update={"prompt_cache": cache})
     agent = build_agent(settings)
     totals = {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "cost": 0.0, "steps": 0}
@@ -38,7 +38,7 @@ def run(questions: list[str], cache: bool) -> dict:
         totals["cost"] += r.cost_usd
         totals["steps"] += r.steps
         latencies.append(r.latency_ms)
-        print(f"  [{'on ' if cache else 'off'} {i}/{len(questions)}] {r.steps} steps ${r.cost_usd:.4f} {q[:60]}")
+        print(f"  [{cache:6} {i}/{len(questions)}] {r.steps} steps ${r.cost_usd:.4f} {q[:60]}")
     totals["median_ms"] = int(statistics.median(latencies))
     return totals
 
@@ -51,19 +51,22 @@ def main() -> None:
     if get_settings().llm_provider != "anthropic":
         raise SystemExit("Prompt caching is an Anthropic feature: set LLM_PROVIDER=anthropic.")
     qs = pick(a.golden, a.limit)
-    off, on = run(qs, cache=False), run(qs, cache=True)
+    modes = ("off", "auto", "static")
+    res = {m: run(qs, cache=m) for m in modes}
     all_in = lambda t: t["input"] + t["cache_read"] + t["cache_write"]  # noqa: E731
     print(f"\n{len(qs)} questions, model {get_settings().cheap_model}\n")
-    print("| | Caching off | Caching on |\n| --- | --- | --- |")
-    print(f"| Input tokens sent | {all_in(off):,} | {all_in(on):,} |")
-    print(f"| ...read from cache (0.1x price) | 0 | {on['cache_read']:,} |")
-    print(f"| ...written to cache (1.25x price) | 0 | {on['cache_write']:,} |")
-    print(f"| Model calls (steps) | {off['steps']} | {on['steps']} |")
-    print(f"| Total cost | ${off['cost']:.4f} | ${on['cost']:.4f} |")
-    print(f"| Median latency | {off['median_ms'] / 1000:.1f} s | {on['median_ms'] / 1000:.1f} s |")
-    if off["cost"]:
-        print(f"\nCaching cut cost by {(1 - on['cost'] / off['cost']) * 100:.0f}%.")
-
+    print("| | Off | Auto (whole conversation) | Static (tools + system) |\n| --- | --- | --- | --- |")
+    row = lambda label, f: print(f"| {label} | " + " | ".join(f(res[m]) for m in modes) + " |")  # noqa: E731
+    row("Input tokens", lambda t: f"{all_in(t):,}")
+    row("Read from cache (0.1x)", lambda t: f"{t['cache_read']:,}")
+    row("Written to cache (1.25x)", lambda t: f"{t['cache_write']:,}")
+    row("Model calls", lambda t: str(t["steps"]))
+    row("Cost", lambda t: f"${t['cost']:.4f}")
+    row("Median latency", lambda t: f"{t['median_ms'] / 1000:.1f} s")
+    base = res["off"]["cost"]
+    if base:
+        for m in ("auto", "static"):
+            print(f"{m}: {(1 - res[m]['cost'] / base) * 100:.0f}% cheaper than off")
 
 if __name__ == "__main__":
     main()

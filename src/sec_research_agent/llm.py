@@ -17,6 +17,8 @@ log = logging.getLogger(__name__)
 
 # Prompt caching (5-minute cache): writing the cache costs 1.25x the input price, reading it 0.1x.
 CACHE_WRITE, CACHE_READ = 1.25, 0.1
+CACHE_MODES = ("off", "auto", "static")
+EPHEMERAL = {"type": "ephemeral"}
 
 
 def cost_usd(model: str, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> float:
@@ -89,7 +91,7 @@ def soften_tool_choice(system: str, tool_choice: dict[str, Any]) -> tuple[str, d
 
 class AnthropicLLM:
     def __init__(self, api_key: str, fallback_model: str | None = None, max_retries: int = 3,
-                 prompt_cache: bool = True):
+                 prompt_cache: str = "static"):
         import anthropic
 
         if not api_key:
@@ -98,6 +100,8 @@ class AnthropicLLM:
         self._client = anthropic.Anthropic(api_key=api_key, max_retries=max_retries)
         self._fallback = fallback_model
         self._no_forced_tools: set[str] = set()  # models that reject tool_choice any/tool
+        if prompt_cache not in CACHE_MODES:
+            raise ValueError(f"PROMPT_CACHE must be one of {', '.join(CACHE_MODES)}")
         self._prompt_cache = prompt_cache
 
     def chat(self, *, model, system, messages, tools=None, tool_choice=None, max_tokens=1024):
@@ -125,10 +129,15 @@ class AnthropicLLM:
             # room for thinking tokens on models that think by default; billing is per token used
             "max_tokens": max(max_tokens, 4096),
         }
-        if self._prompt_cache:
-            # automatic prompt caching: tools and system prompt repeat on every step, so later steps read them
-            # from the cache at 0.1x the input price
-            kwargs["cache_control"] = {"type": "ephemeral"}
+        if self._prompt_cache == "auto":
+            # cache everything up to the last message; rewrites the cache as the conversation grows
+            kwargs["cache_control"] = EPHEMERAL
+        elif self._prompt_cache == "static":
+            # cache only what never changes: tools and system prompt. Written once, then read on every
+            # step of every question for 5 minutes. The growing conversation is billed normally.
+            kwargs["system"] = [{"type": "text", "text": kwargs["system"], "cache_control": EPHEMERAL}]
+            if tools:
+                tools = [*tools[:-1], {**tools[-1], "cache_control": EPHEMERAL}]
         if tools:
             kwargs["tools"] = tools
         if tool_choice:

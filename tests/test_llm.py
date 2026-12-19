@@ -1,3 +1,5 @@
+import pytest
+
 from sec_research_agent.llm import cost_usd, from_openai_message, to_openai_messages
 
 
@@ -135,11 +137,20 @@ def test_anthropic_requests_caching_and_reports_cache_tokens():
     try:
         from sec_research_agent.llm import AnthropicLLM
 
-        resp = AnthropicLLM("key").chat(model="claude-haiku-5-5", system="s", messages=[])
-        AnthropicLLM("key", prompt_cache=False).chat(model="claude-haiku-5-5", system="s", messages=[])
+        tools = [{"name": "a"}, {"name": "b"}]
+        resp = AnthropicLLM("key", prompt_cache="auto").chat(model="claude-haiku-5-5", system="s", messages=[])
+        AnthropicLLM("key", prompt_cache="off").chat(model="claude-haiku-5-5", system="s", messages=[])
+        AnthropicLLM("key").chat(model="claude-haiku-5-5", system="s", messages=[], tools=tools)
+        with pytest.raises(ValueError):
+            AnthropicLLM("key", prompt_cache="yes")
     finally:
         del sys.modules["anthropic"]
     assert calls[0]["cache_control"] == {"type": "ephemeral"}
     assert "cache_control" not in calls[1]  # off switch, used only to measure the saving
+    static = calls[2]  # the default: only the fixed prefix is cached
+    assert "cache_control" not in static
+    assert static["system"] == [{"type": "text", "text": "s", "cache_control": {"type": "ephemeral"}}]
+    assert static["tools"][-1]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in static["tools"][0]
+    assert "cache_control" not in tools[-1]  # caller's list not modified
     assert (resp.input_tokens, resp.cache_read_tokens, resp.cache_write_tokens) == (20, 900, 0)
     assert round(resp.cost_usd, 8) == round((20 + 900 * 0.1) * 0.10 / 1e6 + 5 * 0.50 / 1e6, 8)
