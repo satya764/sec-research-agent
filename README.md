@@ -21,7 +21,9 @@ Read the [case study](docs/case-study.md).
 - Cites the filing and section for every claim, and flags citations it never retrieved
 - Answers "Not found in filings." instead of guessing
 - Holds answers it can't back up (no sources, or a source it never retrieved) for a person to approve or reject through the API
-  and posts each one to Slack (`SLACK_WEBHOOK_URL`) so reviewers see it where they already work
+  and posts each one to Slack (`SLACK_WEBHOOK_URL`) so reviewers see it where they already work. With
+  `SLACK_SIGNING_SECRET` set, the message has Approve / Reject buttons: clicks are checked against Slack's
+  signature (forged or replayed clicks are refused) and the message updates to show who decided
 
   ![Slack message for an answer held for review](docs/slack-review.png)
 
@@ -234,7 +236,8 @@ src/sec_research_agent/
   graph_agent.py  same agent as a LangGraph graph
   api.py          FastAPI: /ask, /facts, /reviews, rate limit, answer cache, session memory
   review.py       which answers wait for a person, and what the asker sees meanwhile
-  notify.py       Slack message for each held answer
+  notify.py       Slack message for each held answer, with Approve / Reject buttons
+  slack.py        verifies Slack's signature on button clicks
   mcp_server.py   MCP tools
   evals.py        golden-set evals and candidate generation
   tracing.py      Phoenix tracing (optional)

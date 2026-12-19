@@ -37,6 +37,7 @@ def client():
     api.settings.rate_limit_per_minute = 20
     api.settings.review_low_confidence = True
     api.settings.slack_webhook_url = ""
+    api.settings.slack_signing_secret = ""
 
 
 def test_health_and_request_id(client):
@@ -132,3 +133,68 @@ def test_held_answer_notifies_slack(client, monkeypatch):
     agent.cited = True
     c.post("/ask", json={"question": "Microsoft revenue 2024?"})
     assert len(sent) == 1  # sourced answers don't notify anyone
+
+
+def slack_click(c, review_id, action="review_approve", secret="shh", ts=None, signature=None):
+    import hashlib
+    import hmac
+    import json
+    import time
+    from urllib.parse import quote
+
+    payload = {"type": "block_actions", "user": {"username": "maya"},
+               "response_url": "https://hooks.slack.com/actions/T/1/x",
+               "actions": [{"action_id": action, "value": review_id}]}
+    body = ("payload=" + quote(json.dumps(payload))).encode()
+    ts = str(ts or int(time.time()))
+    sig = signature or "v0=" + hmac.new(secret.encode(), f"v0:{ts}:".encode() + body, hashlib.sha256).hexdigest()
+    return c.post("/slack/actions", content=body, headers={
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Slack-Request-Timestamp": ts, "X-Slack-Signature": sig})
+
+
+def test_slack_approve_button(client, monkeypatch):
+    c, agent = client
+    agent.cited = False
+    api.settings.slack_signing_secret = "shh"
+    updates = []
+    monkeypatch.setattr(api, "_update_slack_message", lambda url, text: updates.append(text))
+    review_id = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["review_id"]
+
+    assert slack_click(c, review_id).status_code == 200
+    assert c.get(f"/reviews/{review_id}").json()["answer"] == "answer 1"
+    assert updates == [f"Approved by maya: review `{review_id}`"]
+
+    slack_click(c, review_id, "review_reject")  # a second click, e.g. another reviewer
+    assert "already reviewed" in updates[-1]
+    assert c.get(f"/reviews/{review_id}").json()["answer"] == "answer 1"  # first decision stands
+
+
+def test_slack_reject_button(client, monkeypatch):
+    c, agent = client
+    agent.cited = False
+    api.settings.slack_signing_secret = "shh"
+    monkeypatch.setattr(api, "_update_slack_message", lambda url, text: None)
+    review_id = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["review_id"]
+    slack_click(c, review_id, "review_reject")
+    assert c.get(f"/reviews/{review_id}").json()["status"] == "rejected"
+
+
+def test_slack_rejects_forged_and_replayed_clicks(client, monkeypatch):
+    import time
+
+    c, agent = client
+    agent.cited = False
+    api.settings.slack_signing_secret = "shh"
+    monkeypatch.setattr(api, "_update_slack_message", lambda url, text: None)
+    review_id = c.post("/ask", json={"question": "Apple revenue 2024?"}).json()["review_id"]
+
+    assert slack_click(c, review_id, secret="guessed").status_code == 401
+    assert slack_click(c, review_id, ts=int(time.time()) - 600).status_code == 401  # replayed
+    assert slack_click(c, review_id, signature="v0=00").status_code == 401
+    assert c.get(f"/reviews/{review_id}").json()["status"] == "pending_review"  # nothing changed
+
+
+def test_slack_buttons_off_without_signing_secret(client):
+    c, _ = client
+    assert slack_click(c, "r1").status_code == 404

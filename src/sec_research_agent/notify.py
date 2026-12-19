@@ -22,6 +22,25 @@ def review_message(review_id: str, result: AskResult, reasons: list[str]) -> str
     ])
 
 
+def review_blocks(review_id: str, result: AskResult, reasons: list[str]) -> list[dict]:
+    """The same message with Approve / Reject buttons. Clicks go to POST /slack/actions."""
+    text = "\n".join([
+        f"*Answer waiting for review* `{review_id}`",
+        f"*Question:* {result.question}",
+        f"*Why it was held:* {'; '.join(reasons)}",
+        f"*Draft answer:* {result.answer}",
+    ])
+    button = lambda label, action, style: {  # noqa: E731
+        "type": "button", "text": {"type": "plain_text", "text": label}, "style": style,
+        "action_id": action, "value": review_id,
+    }
+    return [
+        {"type": "section", "text": {"type": "mrkdwn", "text": text[:3000]}},
+        {"type": "actions", "elements": [button("Approve", "review_approve", "primary"),
+                                         button("Reject", "review_reject", "danger")]},
+    ]
+
+
 def notify_review(
     webhook_url: str, review_id: str, result: AskResult, reasons: list[str], post: Callable = httpx.post
 ) -> bool:
@@ -29,7 +48,9 @@ def notify_review(
     if not webhook_url:
         return False
     try:
-        post(webhook_url, json={"text": review_message(review_id, result, reasons)}, timeout=5.0).raise_for_status()
+        body = {"text": review_message(review_id, result, reasons),  # shown in notifications and old clients
+                "blocks": review_blocks(review_id, result, reasons)}
+        post(webhook_url, json=body, timeout=5.0).raise_for_status()
         return True
     except httpx.HTTPError as err:
         log.warning("Slack review notice for %s failed: %s", review_id, err)

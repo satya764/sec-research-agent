@@ -155,17 +155,58 @@ def get_review(review_id: str, state: StateStore = Depends(get_state)) -> AskRes
     return _review_view(review)
 
 
-@app.post("/reviews/{review_id}", response_model=AskResult, dependencies=[Depends(require_key)])
-def decide_review(review_id: str, body: ReviewDecision, state: StateStore = Depends(get_state)) -> AskResult:
+def _decide(state: StateStore, review_id: str, approve: bool, note: str | None) -> dict:
+    """Shared by the HTTP endpoint and the Slack buttons."""
     if state.get_review(review_id) is None:
         raise HTTPException(status_code=404, detail="Unknown review id.")
-    review = state.decide_review(review_id, body.approve, body.note)
+    review = state.decide_review(review_id, approve, note)
     if review is None:
         raise HTTPException(status_code=409, detail="This answer was already reviewed.")
     if review["status"] == "approved":
         result = AskResult.model_validate(review["result"])
         state.cache_put(" ".join(result.question.lower().split()), review["result"])
-    return _review_view(review)
+    return review
+
+
+@app.post("/reviews/{review_id}", response_model=AskResult, dependencies=[Depends(require_key)])
+def decide_review(review_id: str, body: ReviewDecision, state: StateStore = Depends(get_state)) -> AskResult:
+    return _review_view(_decide(state, review_id, body.approve, body.note))
+
+
+def _update_slack_message(response_url: str, text: str) -> None:
+    import httpx
+
+    try:
+        httpx.post(response_url, json={"replace_original": True, "text": text}, timeout=5.0)
+    except httpx.HTTPError as err:
+        log.warning("Could not update the Slack message: %s", err)
+
+
+@app.post("/slack/actions")
+async def slack_actions(request: Request, background: BackgroundTasks,
+                        state: StateStore = Depends(get_state)) -> dict:
+    """Approve / Reject clicks from Slack. Authenticated by Slack's signature, not the API key."""
+    from .slack import parse_action, verify
+
+    body = await request.body()
+    if not settings.slack_signing_secret:
+        raise HTTPException(status_code=404, detail="Slack buttons are not configured.")
+    if not verify(settings.slack_signing_secret, request.headers.get("x-slack-request-timestamp", ""),
+                  body, request.headers.get("x-slack-signature", "")):
+        raise HTTPException(status_code=401, detail="Bad Slack signature.")
+    action = parse_action(body)
+    if action is None:
+        return {}
+    review_id, approve, user, response_url = action
+    try:
+        review = _decide(state, review_id, approve, f"via Slack by {user}")
+        text = f"{'Approved' if approve else 'Rejected'} by {user}: review `{review_id}`"
+        log.info("review %s %s in Slack by %s", review_id, review["status"], user)
+    except HTTPException as err:
+        text = f"Review `{review_id}`: {err.detail}"
+    if response_url.startswith("https://hooks.slack.com/"):  # only ever call back to Slack itself
+        background.add_task(_update_slack_message, response_url, text)
+    return {}
 
 
 @app.get("/facts/{company}/{metric}", response_model=list[FactPoint], dependencies=[Depends(require_key)])
