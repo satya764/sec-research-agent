@@ -35,10 +35,11 @@ def parse_action(body: bytes) -> tuple[str, bool, str, str] | None:
     try:
         payload = json.loads(raw)
         action = payload["actions"][0]
+        review_id = action["value"]
     except (ValueError, KeyError, IndexError, TypeError):
         return None
     if payload.get("type") != "block_actions" or action.get("action_id") not in ACTIONS:
         return None
     user = payload.get("user", {})
     who = user.get("username") or user.get("name") or user.get("id") or "someone"
-    return action["value"], ACTIONS[action["action_id"]], who, payload.get("response_url", "")
+    return review_id, ACTIONS[action["action_id"]], who, payload.get("response_url", "")

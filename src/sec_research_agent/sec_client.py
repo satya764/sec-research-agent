@@ -133,7 +133,11 @@ class SecClient:
                 }
                 for ticker, cik in self._aliases.items():
                     cik = cik.zfill(10)
-                    name = self.submissions(cik).get("name") or ticker
+                    try:
+                        name = self.submissions(cik).get("name") or ticker
+                    except httpx.HTTPError as err:  # one bad override must not break every lookup
+                        log.warning("Alias %s=%s skipped: %s", ticker, cik, err)
+                        continue
                     self._tickers[ticker] = Company(cik=cik, ticker=ticker, name=name)
             return self._tickers
 

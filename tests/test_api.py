@@ -198,3 +198,13 @@ def test_slack_rejects_forged_and_replayed_clicks(client, monkeypatch):
 def test_slack_buttons_off_without_signing_secret(client):
     c, _ = client
     assert slack_click(c, "r1").status_code == 404
+
+
+def test_slack_payload_without_a_value_is_ignored(client):
+    import json
+    from urllib.parse import quote
+
+    from sec_research_agent.slack import parse_action
+
+    body = ("payload=" + quote(json.dumps({"type": "block_actions", "actions": [{"action_id": "review_approve"}]}))).encode()
+    assert parse_action(body) is None

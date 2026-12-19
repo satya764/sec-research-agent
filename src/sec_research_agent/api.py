@@ -14,6 +14,7 @@ import uuid
 from functools import lru_cache
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -177,7 +178,7 @@ def _update_slack_message(response_url: str, text: str) -> None:
     import httpx
 
     try:
-        httpx.post(response_url, json={"replace_original": True, "text": text}, timeout=5.0)
+        httpx.post(response_url, json={"replace_original": True, "text": text}, timeout=5.0).raise_for_status()
     except httpx.HTTPError as err:
         log.warning("Could not update the Slack message: %s", err)
 
@@ -199,7 +200,8 @@ async def slack_actions(request: Request, background: BackgroundTasks,
         return {}
     review_id, approve, user, response_url = action
     try:
-        review = _decide(state, review_id, approve, f"via Slack by {user}")
+        # async handler (it needs the raw body for the signature), so run the DB work off the event loop
+        review = await run_in_threadpool(_decide, state, review_id, approve, f"via Slack by {user}")
         text = f"{'Approved' if approve else 'Rejected'} by {user}: review `{review_id}`"
         log.info("review %s %s in Slack by %s", review_id, review["status"], user)
     except HTTPException as err:

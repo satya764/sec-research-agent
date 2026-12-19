@@ -121,3 +121,16 @@ def test_alias_points_a_moved_ticker_at_the_old_filer():
     for query in ("XOM", "Exxon Mobil Corp", "Exxon Mobil Corporation", "34088"):
         co = sec.lookup(query)
         assert (co.cik, co.ticker) == ("0000034088", "XOM"), query
+
+
+def test_failed_alias_lookup_does_not_break_other_lookups():
+    def handler(request):
+        if request.url.path.endswith("company_tickers.json"):
+            return httpx.Response(200, json=TICKERS)
+        return httpx.Response(404)  # alias CIK fails (404 is not retried, so the test stays fast)
+
+    sec = SecClient("Test Person test@example.com", transport=httpx.MockTransport(handler), min_interval=0,
+                    aliases={"XOM": "34088"})
+    assert sec.lookup("AAPL").name == "Apple Inc."
+    with pytest.raises(CompanyNotFound):
+        sec.lookup("XOM")  # skipped, not a crash
