@@ -9,6 +9,7 @@ from sec_research_agent.mcp_gateway import (
     Principal,
     hash_token,
     new_token,
+    parse_approvers,
     parse_limits,
     parse_tokens,
 )
@@ -17,9 +18,10 @@ from sec_research_agent.state import MemoryState
 READER, ADMIN, OPS = new_token(), new_token(), new_token()
 TOKENS = {
     hash_token(READER): Principal("analyst", frozenset({"filings:read", "financials:read"})),
-    hash_token(ADMIN): Principal("data-eng", frozenset({"filings:read", "ingest"})),
-    hash_token(OPS): Principal("ops-lead", frozenset({"ingest"})),
+    hash_token(ADMIN): Principal("data-eng", frozenset({"filings:read", "ingest"}), "U_DATA"),
+    hash_token(OPS): Principal("ops-lead", frozenset({"ingest"}), "U_OPS"),
 }
+APPROVERS = {"ops-lead": "U_OPS", "data-eng": "U_DATA", "satya": "U_DATA", "http-only": None}
 INGEST = {"company": "NVDA", "form": "10-K", "limit": 2}
 
 
@@ -31,9 +33,10 @@ class Clock:
         return self.now
 
 
-def make(limits=None, notify=None, state=None):
+def make(limits=None, notify=None, state=None, approvers=APPROVERS):
     clock = Clock()
-    gw = Gateway(state or MemoryState(), TOKENS, limits or {"*": 60}, notify=notify, approval_hours=24, clock=clock)
+    gw = Gateway(state or MemoryState(), TOKENS, limits or {"*": 60}, notify=notify, approvers=approvers,
+                 approval_hours=24, clock=clock)
     return gw, clock
 
 
@@ -51,6 +54,12 @@ def test_parse_tokens_and_limits():
     assert parse_tokens("") == {}
     with pytest.raises(ValueError, match="unknown scopes"):
         parse_tokens(json.dumps([{"name": "a", "sha256": "x", "scopes": ["admin"]}]))
+    with pytest.raises(ValueError, match="slack_user"):
+        parse_tokens(json.dumps([{"name": "a", "sha256": "x", "scopes": ["ingest"]}]))
+    with_id = parse_tokens(json.dumps([{"name": "a", "sha256": "x", "scopes": ["ingest"], "slack_user": "U1"}]))
+    assert with_id["x"].slack_user == "U1"
+    assert parse_approvers("ops-lead:U1, http-only") == {"ops-lead": "U1", "http-only": None}
+    assert parse_approvers("") == {}
     assert parse_limits("ask=10, ingest_company=2") == {"ask": 10, "ingest_company": 2, "*": 60}
     assert parse_limits("*=5")["*"] == 5
 
@@ -173,6 +182,44 @@ def test_nobody_approves_their_own_request():
     assert "denied:self_approval" in outcomes(gw)
 
 
+def test_only_listed_approvers_can_decide():
+    gw, _ = make()
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    with pytest.raises(Denied, match="approver list"):
+        gw.decide(approval_id, True, "random-person")  # HTTP: not on the list
+    with pytest.raises(Denied, match="approver list"):
+        gw.decide(approval_id, True, None, slack_user="U_SOMEONE")  # Slack: anyone else in the channel
+    with pytest.raises(Denied, match="approver list"):
+        gw.decide(approval_id, True, "ops-lead", slack_user="U_SOMEONE")  # a claimed name doesn't count
+    assert gw.state.get_approval(approval_id)["status"] == "pending"
+    assert outcomes(gw).count("denied:not_an_approver") == 3
+    assert gw.decide(approval_id, True, None, slack_user="U_OPS")["approver"] == "ops-lead"
+
+
+def test_self_approval_is_caught_by_slack_id_not_name():
+    gw, _ = make()
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    # data-eng is also on the approver list as "satya", with the same Slack id
+    with pytest.raises(Denied, match="own request"):
+        gw.decide(approval_id, True, None, slack_user="U_DATA")
+    with pytest.raises(Denied, match="own request"):
+        gw.decide(approval_id, True, "satya")  # over HTTP, under the other name
+    assert gw.state.get_approval(approval_id)["status"] == "pending"
+
+
+def test_nobody_can_approve_without_an_approver_list():
+    gw, _ = make(approvers={})
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    with pytest.raises(Denied, match="approver list"):
+        gw.decide(approval_id, True, "ops-lead")
+
+
+def test_http_only_approver_cannot_approve_from_slack():
+    gw, _ = make()
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    assert gw.decide(approval_id, True, "http-only")["status"] == "approved"
+
+
 def test_rejected_request_never_runs():
     gw, _ = make()
     approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
@@ -180,7 +227,7 @@ def test_rejected_request_never_runs():
     out = json.loads(gw.run_approved(ADMIN, approval_id, {"ingest_company": echo}))
     assert out["code"] == "not_approved" and out["status"] == "rejected"
     with pytest.raises(Denied, match="already rejected"):
-        gw.decide(approval_id, True, "someone-else")
+        gw.decide(approval_id, True, "http-only")
 
 
 def test_requests_expire():
@@ -237,4 +284,32 @@ def test_postgres_audit_log_is_append_only_and_runs_once():
     with psycopg.connect(url, autocommit=True) as conn:
         for sql in ("UPDATE mcp_audit SET outcome = 'ok'", "DELETE FROM mcp_audit", "TRUNCATE mcp_audit"):
             with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                conn.execute(sql)
+
+
+@pytest.mark.skipif(not os.environ.get("TEST_DATABASE_URL"), reason="needs TEST_DATABASE_URL (a scratch Postgres)")
+def test_locked_down_app_role_can_append_but_never_change_the_audit_log():
+    from urllib.parse import urlsplit, urlunsplit
+
+    import psycopg
+
+    from sec_research_agent.state import PostgresState, lock_down
+
+    admin = os.environ["TEST_DATABASE_URL"]
+    lock_down(admin, "sec_app_test", "pw-test")
+    parts = urlsplit(admin)
+    app = urlunsplit(parts._replace(netloc="sec_app_test:pw-test@" + parts.netloc.rsplit("@", 1)[-1]))
+
+    gw, _ = make(state=PostgresState(app))  # no DDL as the app role, and no owner warning
+    gw.call(READER, "search_filings", {"query": "x"}, echo)
+    assert gw.state.audit_log(1)[0]["tool"] == "search_filings"
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    assert gw.decide(approval_id, True, "ops-lead")["status"] == "approved"  # working tables stay writable
+
+    with psycopg.connect(app, autocommit=True) as conn:
+        for sql in ("UPDATE mcp_audit SET outcome = 'ok'", "DELETE FROM mcp_audit", "TRUNCATE mcp_audit",
+                    "DROP TRIGGER mcp_audit_no_update_delete ON mcp_audit",
+                    "ALTER TABLE mcp_audit DISABLE TRIGGER ALL", "DROP TABLE mcp_audit",
+                    "CREATE TABLE sneaky (id int)"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 conn.execute(sql)

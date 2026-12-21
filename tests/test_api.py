@@ -39,6 +39,7 @@ def client():
     api.settings.review_low_confidence = True
     api.settings.slack_webhook_url = ""
     api.settings.slack_signing_secret = ""
+    api.settings.mcp_approvers = ""
 
 
 def test_health_and_request_id(client):
@@ -143,7 +144,7 @@ def slack_click(c, review_id, action="review_approve", secret="shh", ts=None, si
     import time
     from urllib.parse import quote
 
-    payload = {"type": "block_actions", "user": {"username": "maya"},
+    payload = {"type": "block_actions", "user": {"username": "maya", "id": "U_MAYA"},
                "response_url": "https://hooks.slack.com/actions/T/1/x",
                "actions": [{"action_id": action, "value": review_id}]}
     body = ("payload=" + quote(json.dumps(payload))).encode()
@@ -222,6 +223,8 @@ def mcp_request(c):
 def test_mcp_approval_endpoints(client):
     c, _ = client
     state, _ = mcp_request(c)
+    api.settings.mcp_approvers = "ops-lead:U_OPS,data-eng:U_DATA"
+    assert c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "intern"}).status_code == 403
     assert [a["id"] for a in c.get("/mcp/approvals").json()] == ["a1b2c3"]
     r = c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "data-eng"})
     assert r.status_code == 403  # can't approve your own request
@@ -230,7 +233,8 @@ def test_mcp_approval_endpoints(client):
     assert c.post("/mcp/approvals/a1b2c3", json={"approve": False, "by": "ops-lead"}).status_code == 409
     assert c.post("/mcp/approvals/nope", json={"approve": True, "by": "ops-lead"}).status_code == 404
     assert c.get("/mcp/approvals").json() == []
-    assert [e["outcome"] for e in c.get("/mcp/audit").json()][:2] == ["approved", "denied:self_approval"]
+    assert [e["outcome"] for e in c.get("/mcp/audit").json()][:3] == [
+        "approved", "denied:self_approval", "denied:not_an_approver"]
 
 
 def test_mcp_approvals_need_the_api_key(client):
@@ -245,12 +249,25 @@ def test_slack_button_approves_an_mcp_request(client, monkeypatch):
     c, _ = client
     state, _ = mcp_request(c)
     api.settings.slack_signing_secret = "shh"
+    api.settings.mcp_approvers = "ops-lead:U_MAYA"
     updates = []
     monkeypatch.setattr(api, "_update_slack_message", lambda url, text: updates.append(text))
     assert slack_click(c, "a1b2c3", "mcp_approve").status_code == 200
     assert state.get_approval("a1b2c3")["status"] == "approved"
-    assert state.get_approval("a1b2c3")["approver"] == "maya"
+    assert state.get_approval("a1b2c3")["approver"] == "ops-lead"  # from the Slack id, not the display name
     assert "Approved by maya: MCP request `a1b2c3`" in updates[0]
     slack_click(c, "a1b2c3", "mcp_reject")  # second click changes nothing
     assert state.get_approval("a1b2c3")["status"] == "approved"
     assert "already approved" in updates[1]
+
+
+def test_slack_click_from_someone_not_on_the_approver_list(client, monkeypatch):
+    c, _ = client
+    state, _ = mcp_request(c)
+    api.settings.slack_signing_secret = "shh"
+    api.settings.mcp_approvers = "ops-lead:U_OPS"
+    updates = []
+    monkeypatch.setattr(api, "_update_slack_message", lambda url, text: updates.append(text))
+    assert slack_click(c, "a1b2c3", "mcp_approve").status_code == 200
+    assert state.get_approval("a1b2c3")["status"] == "pending"
+    assert "approver list" in updates[0]

@@ -4,8 +4,12 @@ does a person need to approve it first. Every decision, allowed or not, lands in
     token  -> principal (name + scopes)      unknown token: refused
     tool   -> scope it needs                 missing scope: refused
     rate   -> calls per minute per token+tool over the limit: refused
-    ingest -> approval request               runs only after someone else approves it, once, with the
-                                             arguments that were approved (they can't be swapped later)
+    ingest -> approval request               runs only after an approver (MCP_APPROVERS) who isn't the
+                                             requester approves it, once, with the arguments that were
+                                             approved (they can't be swapped later)
+
+Who is the same person is decided by Slack user id, not by display name: every token that can request an
+approval carries its owner's Slack id, and every approver is listed with theirs.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ NEEDS_APPROVAL = {"ingest_company"}  # writes to the database and costs money (d
 class Principal:
     name: str
     scopes: frozenset[str]
+    slack_user: str | None = None  # the owner's Slack user id (U...), to catch self-approval from Slack
 
 
 def new_token() -> str:
@@ -46,7 +51,8 @@ def hash_token(token: str) -> str:
 
 
 def parse_tokens(spec: str) -> dict[str, Principal]:
-    """MCP_TOKENS: [{"name": "analyst-desktop", "sha256": "...", "scopes": ["filings:read"]}, ...]"""
+    """MCP_TOKENS: [{"name": "analyst-desktop", "sha256": "...", "scopes": ["filings:read"]},
+                    {"name": "data-eng", "sha256": "...", "scopes": ["ingest"], "slack_user": "U0123ABC"}]"""
     if not spec.strip():
         return {}
     out = {}
@@ -54,8 +60,22 @@ def parse_tokens(spec: str) -> dict[str, Principal]:
         unknown = set(item["scopes"]) - set(ALL_SCOPES)
         if unknown:
             raise ValueError(f"token {item['name']!r} has unknown scopes {sorted(unknown)}; known: {ALL_SCOPES}")
-        out[item["sha256"].lower()] = Principal(item["name"], frozenset(item["scopes"]))
+        slack_user = item.get("slack_user") or None
+        if "ingest" in item["scopes"] and not slack_user:
+            # without it, the requester could approve their own request from Slack under another name
+            raise ValueError(f"token {item['name']!r} has the ingest scope, so it needs its owner's slack_user id")
+        out[item["sha256"].lower()] = Principal(item["name"], frozenset(item["scopes"]), slack_user)
     return out
+
+
+def parse_approvers(spec: str) -> dict[str, str | None]:
+    """MCP_APPROVERS: 'ops-lead:U0123ABC,security-lead:U0456DEF' -> name -> Slack user id.
+    A name without an id can approve over the HTTP API but not from Slack. Empty = nobody can approve."""
+    approvers = {}
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        name, _, slack_user = part.partition(":")
+        approvers[name.strip()] = slack_user.strip() or None
+    return approvers
 
 
 def parse_limits(spec: str) -> dict[str, int]:
@@ -90,6 +110,7 @@ class Gateway:
         tokens: dict[str, Principal],
         limits: dict[str, int],
         notify: Callable[[dict], Any] | None = None,
+        approvers: dict[str, str | None] | None = None,
         approval_hours: float = 24,
         clock: Callable[[], float] = time.time,
     ):
@@ -97,6 +118,7 @@ class Gateway:
         self.tokens = tokens
         self.limits = limits
         self.notify = notify
+        self.approvers = approvers or {}
         self.ttl = approval_hours * 3600
         self.clock = clock
 
@@ -179,16 +201,39 @@ class Gateway:
     def _expired(self, approval: dict) -> bool:
         return self.clock() - approval["created"] > self.ttl
 
-    def decide(self, approval_id: str, approve: bool, approver: str, note: str | None = None) -> dict:
-        """Approve or reject a pending request. Raises Denied with a reason if it can't be decided."""
+    def _approver(self, name: str | None, slack_user: str | None) -> str:
+        """The approver's name from MCP_APPROVERS. From Slack only the clicker's user id counts, since
+        display names can be changed by anyone; over the HTTP API the name must be on the list."""
+        if slack_user:
+            name = next((n for n, uid in self.approvers.items() if uid == slack_user), None)
+        if not name or name not in self.approvers:
+            raise Denied("not_an_approver", "Not on the approver list (MCP_APPROVERS), so this can't be approved here.")
+        return name
+
+    def _same_person(self, approver: str, requester: str) -> bool:
+        if approver == requester:
+            return True
+        requester_slack = next((p.slack_user for p in self.tokens.values() if p.name == requester), None)
+        return bool(requester_slack) and self.approvers.get(approver) == requester_slack
+
+    def decide(self, approval_id: str, approve: bool, approver: str | None, note: str | None = None,
+               slack_user: str | None = None) -> dict:
+        """Approve or reject a pending request. Raises Denied with a reason if it can't be decided.
+        approver: the name given over the HTTP API. slack_user: the clicker's Slack user id."""
+        who = approver or (f"slack:{slack_user}" if slack_user else "unknown")
         approval = self.state.get_approval(approval_id)
         if approval is None:
             raise Denied("not_found", "Unknown approval id.")
         if approval["status"] == "pending" and self._expired(approval):
             self.state.set_approval_status(approval_id, "pending", "expired", decided=self.clock())
-            self.state.audit(approver, approval["tool"], approval["args"], "expired", None, approval_id)
+            self.state.audit(who, approval["tool"], approval["args"], "expired", None, approval_id)
             raise Denied("expired", "This request expired before anyone decided on it.")
-        if approver == approval["principal"]:
+        try:
+            approver = self._approver(approver, slack_user)
+        except Denied as err:
+            self.state.audit(who, approval["tool"], approval["args"], "denied:" + err.code, None, approval_id)
+            raise
+        if self._same_person(approver, approval["principal"]):
             self.state.audit(approver, approval["tool"], approval["args"], "denied:self_approval", None, approval_id)
             raise Denied("self_approval", "The person who asked can't approve their own request.")
         decided = self.state.set_approval_status(

@@ -206,7 +206,7 @@ async def slack_actions(request: Request, background: BackgroundTasks,
         return {}
     # async handler (it needs the raw body for the signature), so run the DB work off the event loop
     if click.kind == "mcp":
-        text = await run_in_threadpool(_decide_mcp_text, state, click.item_id, click.approve, click.user)
+        text = await run_in_threadpool(_decide_mcp_text, state, click.item_id, click.approve, click.user, click.user_id)
     else:
         try:
             review = await run_in_threadpool(_decide, state, click.item_id, click.approve, f"via Slack by {click.user}")
@@ -222,24 +222,26 @@ async def slack_actions(request: Request, background: BackgroundTasks,
 # ---- MCP gateway approvals (requests made by MCP clients, decided here or in Slack) -----------------
 
 def _gateway(state: StateStore):
-    from .mcp_gateway import Gateway
+    from .mcp_gateway import Gateway, parse_approvers, parse_tokens
 
-    return Gateway(state, tokens={}, limits={"*": 0}, approval_hours=settings.mcp_approval_hours)
+    return Gateway(state, parse_tokens(settings.mcp_tokens), {"*": 0},
+                   approvers=parse_approvers(settings.mcp_approvers), approval_hours=settings.mcp_approval_hours)
 
 
-def _decide_mcp(state: StateStore, approval_id: str, approve: bool, by: str, note: str | None) -> dict:
+def _decide_mcp(state: StateStore, approval_id: str, approve: bool, by: str | None, note: str | None,
+                slack_user: str | None = None) -> dict:
     from .mcp_gateway import Denied
 
     try:
-        return _gateway(state).decide(approval_id, approve, by, note)
+        return _gateway(state).decide(approval_id, approve, by, note, slack_user=slack_user)
     except Denied as err:
-        status = {"not_found": 404, "self_approval": 403}.get(err.code, 409)
+        status = {"not_found": 404, "self_approval": 403, "not_an_approver": 403}.get(err.code, 409)
         raise HTTPException(status_code=status, detail=str(err)) from err
 
 
-def _decide_mcp_text(state: StateStore, approval_id: str, approve: bool, user: str) -> str:
+def _decide_mcp_text(state: StateStore, approval_id: str, approve: bool, user: str, user_id: str) -> str:
     try:
-        approval = _decide_mcp(state, approval_id, approve, user, "via Slack")
+        approval = _decide_mcp(state, approval_id, approve, None, f"via Slack ({user})", slack_user=user_id or None)
     except HTTPException as err:
         return f"MCP request `{approval_id}`: {err.detail}"
     log.info("mcp approval %s %s in Slack by %s", approval_id, approval["status"], user)

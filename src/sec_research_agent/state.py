@@ -8,6 +8,7 @@ postgres = shared by every API instance, so the API can scale horizontally
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections import deque
 from threading import Lock
@@ -77,6 +78,8 @@ CREATE OR REPLACE TRIGGER mcp_audit_no_update_delete BEFORE UPDATE OR DELETE ON 
 CREATE OR REPLACE TRIGGER mcp_audit_no_truncate BEFORE TRUNCATE ON mcp_audit
     FOR EACH STATEMENT EXECUTE FUNCTION mcp_audit_append_only();
 """
+STATE_TABLES = ("api_rate", "api_cache", "api_turns", "api_reviews", "mcp_approvals", "mcp_audit")
+log = logging.getLogger("sec_research_agent.state")
 REVIEW_FIELDS = ("id", "status", "result", "note", "created", "decided")
 APPROVAL_FIELDS = ("id", "principal", "tool", "args", "status", "approver", "note", "result", "created", "decided",
                    "finished")
@@ -211,7 +214,16 @@ class PostgresState:
 
         self._pool = ConnectionPool(url, min_size=1, max_size=max_size, kwargs={"autocommit": True}, open=True)
         with self._pool.connection() as conn:
-            conn.execute(POSTGRES_SCHEMA)
+            missing = [t for t in STATE_TABLES if conn.execute("SELECT to_regclass(%s)", (t,)).fetchone()[0] is None]
+            if missing:  # first run on a dev database. Locked-down setups create these with `sec-agent db-lockdown`
+                conn.execute(POSTGRES_SCHEMA)
+            (owner,) = conn.execute(
+                "SELECT pg_has_role(current_user, tableowner, 'USAGE') OR (SELECT rolsuper FROM pg_roles "
+                "WHERE rolname = current_user) FROM pg_tables WHERE tablename = 'mcp_audit'"
+            ).fetchone()
+        if owner:
+            log.warning("This database user owns mcp_audit (or is a superuser), so it could drop the append-only "
+                        "trigger. For a locked audit log, run `sec-agent db-lockdown` and connect as the app role.")
 
     def close(self) -> None:
         self._pool.close()
@@ -340,6 +352,34 @@ class PostgresState:
                 f"SELECT {', '.join(AUDIT_FIELDS)} FROM mcp_audit ORDER BY id DESC LIMIT %s", (limit,)
             ).fetchall()
         return [dict(zip(AUDIT_FIELDS, r, strict=True)) for r in rows]
+
+
+def lock_down(admin_url: str, role: str, password: str) -> None:
+    """Make a role for the app that can append to the audit log but never change it.
+
+    Run with an admin (owner) connection. The app then connects as `role`: it can read and write its working
+    tables, but on mcp_audit it can only INSERT and SELECT, and since it owns nothing it can't drop the trigger.
+    """
+    import psycopg
+    from psycopg import sql
+
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute(POSTGRES_SCHEMA)
+        exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+        verb = "ALTER" if exists else "CREATE"
+        conn.execute(sql.SQL(verb + " ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}").format(
+            sql.Identifier(role), sql.Literal(password)))
+        (db,) = conn.execute("SELECT current_database()").fetchone()
+        r = sql.Identifier(role)
+        for stmt in (
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(db), r),
+            sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(r),
+            sql.SQL("REVOKE CREATE ON SCHEMA public FROM {}").format(r),
+            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {}").format(r),
+            sql.SQL("REVOKE UPDATE, DELETE, TRUNCATE ON mcp_audit FROM {}").format(r),
+            sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {}").format(r),
+        ):
+            conn.execute(stmt)
 
 
 def build_state(backend: str, database_url: str) -> StateStore:

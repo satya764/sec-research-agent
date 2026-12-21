@@ -25,7 +25,8 @@ class Click(NamedTuple):
     kind: str
     item_id: str
     approve: bool
-    user: str
+    user: str  # display name, for messages only: anyone can change theirs
+    user_id: str  # Slack's stable user id: what permission checks use
     response_url: str
 
 
@@ -56,4 +57,4 @@ def parse_action(body: bytes) -> Click | None:
     user = payload.get("user", {})
     who = user.get("username") or user.get("name") or user.get("id") or "someone"
     kind, approve = ACTIONS[action["action_id"]]
-    return Click(kind, item_id, approve, who, payload.get("response_url", ""))
+    return Click(kind, item_id, approve, who, user.get("id", ""), payload.get("response_url", ""))

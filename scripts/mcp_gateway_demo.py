@@ -4,7 +4,8 @@ Two clients with different scopes, a refused call, an ingest that waits for appr
 refused, an approval by someone else, one run, a second run that is refused, and the audit log of all of it.
 
     docker compose up -d db
-    uv run python scripts/mcp_gateway_demo.py
+    uv run sec-agent db-lockdown            # once, as the database owner; prints the app role's DATABASE_URL
+    DATABASE_URL=<that url> uv run python scripts/mcp_gateway_demo.py
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from sec_research_agent.config import get_settings
-from sec_research_agent.mcp_gateway import Gateway, hash_token, new_token
+from sec_research_agent.mcp_gateway import Gateway, hash_token, new_token, parse_approvers, parse_tokens
 from sec_research_agent.state import build_state
 
 settings = get_settings()
@@ -26,9 +27,12 @@ ANALYST, DATA_ENG = f"analyst-{run}", f"data-eng-{run}"
 analyst, data_eng = new_token(), new_token()
 TOKENS = json.dumps([
     {"name": ANALYST, "sha256": hash_token(analyst), "scopes": ["filings:read", "financials:read"]},
-    {"name": DATA_ENG, "sha256": hash_token(data_eng), "scopes": ["ingest"]},
+    {"name": DATA_ENG, "sha256": hash_token(data_eng), "scopes": ["ingest"], "slack_user": "U_DATA_ENG"},
 ])
-ENV = {**os.environ, "MCP_TOKENS": TOKENS, "STATE_BACKEND": "postgres", "SLACK_WEBHOOK_URL": ""}
+# satya is an approver and also owns the data-eng token: same Slack id, so he can't approve data-eng's requests
+APPROVERS = "ops-lead:U_OPS_LEAD,satya:U_DATA_ENG"
+ENV = {**os.environ, "MCP_TOKENS": TOKENS, "MCP_APPROVERS": APPROVERS, "STATE_BACKEND": "postgres",
+       "SLACK_WEBHOOK_URL": ""}
 
 
 async def as_client(token: str, steps):
@@ -58,12 +62,19 @@ async def main() -> None:
     approval_id = (await as_client(data_eng, lambda s: call(s, "ingest_company", company="NVDA", limit=1)))["approval_id"]
 
     print("\nreviewers")
-    gateway = Gateway(build_state("postgres", settings.database_url), {}, {"*": 0})
-    for who in (DATA_ENG, "ops-lead"):
+    gateway = Gateway(build_state("postgres", settings.database_url), parse_tokens(TOKENS), {"*": 0},
+                      approvers=parse_approvers(APPROVERS))
+    clicks = [  # (who, Slack user id of the click): only the id counts, display names can be changed
+        ("someone in the channel", "U_RANDOM"),
+        ("satya, who owns the data-eng token", "U_DATA_ENG"),
+        ("ops-lead", "U_OPS_LEAD"),
+    ]
+    for who, slack_id in clicks:
         try:
-            print(f"  {who} approves -> {gateway.decide(approval_id, True, who, 'demo')['status']}")
+            status = gateway.decide(approval_id, True, None, "demo", slack_user=slack_id)["status"]
+            print(f"  {who} clicks Approve -> {status}")
         except Exception as err:
-            print(f"  {who} approves -> refused: {err}")
+            print(f"  {who} clicks Approve -> refused: {err}")
 
     print(f"\n{DATA_ENG} runs it")
 
@@ -74,7 +85,7 @@ async def main() -> None:
     await as_client(data_eng, run_steps)
 
     print("\naudit log (newest last)")
-    for e in reversed(gateway.state.audit_log(9)):
+    for e in reversed(gateway.state.audit_log(8)):
         print(f"  {e['principal']:<16} {e['tool']:<18} {e['outcome']:<22} {e['approval_id'] or ''}")
     gateway.state.close()
 

@@ -107,8 +107,12 @@ class ChunkStore:
                 return cur.fetchall()
             return None
 
-    def init_schema(self) -> None:
-        self._execute(SCHEMA.format(dim=self._dim))
+    def init_schema(self, ddl: bool = False) -> None:
+        """Create the table if it's missing (or always, with ddl=True: `sec-agent init-db`, run as the owner).
+        A locked-down app role owns nothing and can't run DDL, so it skips this once the table exists."""
+        (exists,) = self._execute("SELECT to_regclass('chunks') IS NOT NULL", fetch="one")
+        if ddl or not exists:
+            self._execute(SCHEMA.format(dim=self._dim))
         row = self._execute(
             "SELECT atttypmod FROM pg_attribute "
             "WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'",

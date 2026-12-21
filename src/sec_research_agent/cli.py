@@ -29,7 +29,7 @@ def cmd_init_db(args: argparse.Namespace) -> None:
     if args.reset:
         store.drop()
         print("Dropped the chunks table.")
-    store.init_schema()
+    store.init_schema(ddl=True)
     print(f"Schema ready ({s.embedding_dim}-dim vectors).")
 
 
@@ -126,11 +126,38 @@ def cmd_mcp_token(args: argparse.Namespace) -> None:
     scopes = [x.strip() for x in args.scopes.split(",") if x.strip()]
     if unknown := set(scopes) - set(ALL_SCOPES):
         sys.exit(f"Unknown scopes {sorted(unknown)}. Known: {', '.join(ALL_SCOPES)}")
+    if "ingest" in scopes and not args.slack_user:
+        sys.exit("The ingest scope needs --slack-user (the owner's Slack user id), so they can't approve their own "
+                 "requests from Slack.")
     token = new_token()
     entry = {"name": args.name, "sha256": hash_token(token), "scopes": scopes}
+    if args.slack_user:
+        entry["slack_user"] = args.slack_user
     print(f"Token for {args.name} (shown once; put it in that client's config as SEC_MCP_TOKEN):\n  {token}\n")
     print("Add this entry to the MCP_TOKENS list in .env (only the hash is stored):")
     print("  " + json.dumps(entry))
+
+
+def cmd_db_lockdown(args: argparse.Namespace) -> None:
+    import os
+    import secrets
+    from urllib.parse import quote, urlsplit, urlunsplit
+
+    from .db import ChunkStore
+    from .state import lock_down
+
+    s = get_settings()
+    password = os.environ.get("APP_DB_PASSWORD") or secrets.token_urlsafe(24)
+    store = ChunkStore(s.database_url, s.embedding_dim)
+    store.init_schema(ddl=True)  # the app role can't create tables later
+    store.close()
+    lock_down(s.database_url, args.role, password)
+    parts = urlsplit(s.database_url)
+    host = parts.netloc.rsplit("@", 1)[-1]
+    app_url = urlunsplit(parts._replace(netloc=f"{quote(args.role)}:{quote(password)}@{host}"))
+    print(f"Role {args.role} can read and write the app tables, and only INSERT and SELECT on mcp_audit.")
+    print("Point the API and the MCP server at it (keep the admin URL out of their config):")
+    print(f"  DATABASE_URL={app_url}")
 
 
 def cmd_mcp_audit(args: argparse.Namespace) -> None:
@@ -217,11 +244,17 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("mcp-token", parents=[common], help="make a scoped token for one MCP client")
     s.add_argument("name", help="who or what uses it, e.g. analyst-desktop")
     s.add_argument("--scopes", required=True, help="comma-separated: filings:read,financials:read,ask,ingest")
+    s.add_argument("--slack-user", help="the owner's Slack user id (U...); required with the ingest scope")
     s.set_defaults(func=cmd_mcp_token)
 
     s = sub.add_parser("mcp-audit", parents=[common], help="print the newest MCP audit log entries")
     s.add_argument("--limit", type=int, default=30)
     s.set_defaults(func=cmd_mcp_audit)
+
+    s = sub.add_parser("db-lockdown", parents=[common],
+                       help="create the app's database role: it can append to the audit log, never change it")
+    s.add_argument("role", nargs="?", default="sec_app")
+    s.set_defaults(func=cmd_db_lockdown)
 
     s = sub.add_parser("eval", parents=[common], help="run the golden-set evals")
     s.add_argument("--golden", default="evals/golden.jsonl")

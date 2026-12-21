@@ -78,6 +78,8 @@ class Settings(BaseModel):
     # Make one with: uv run sec-agent mcp-token NAME --scopes filings:read,financials:read
     mcp_tokens: str = ""  # JSON list of {"name", "sha256", "scopes"}
     mcp_rate_limits: str = "ask=10,ingest_company=2,*=60"  # calls per minute, per token and tool
+    # Who may approve MCP requests: name:SlackUserId pairs. Empty = nobody can (requests wait, then expire).
+    mcp_approvers: str = ""
     mcp_approval_hours: int = 24  # an approval request nobody decides on expires after this
 
     @classmethod
