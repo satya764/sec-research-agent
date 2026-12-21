@@ -55,3 +55,32 @@ def notify_review(
     except httpx.HTTPError as err:
         log.warning("Slack review notice for %s failed: %s", review_id, err)
         return False
+
+
+def approval_blocks(approval: dict) -> list[dict]:
+    """An MCP client wants to run a tool that changes something. Approve / Reject go to POST /slack/actions."""
+    args = ", ".join(f"{k}={v}" for k, v in approval["args"].items())
+    text = "\n".join([
+        f"*MCP request waiting for approval* `{approval['id']}`",
+        f"*Who:* {approval['principal']}",
+        f"*Wants to run:* `{approval['tool']}({args})`",
+        "It runs once, with exactly these arguments, and only after someone other than the requester approves.",
+    ])
+    button = lambda label, action, style: {  # noqa: E731
+        "type": "button", "text": {"type": "plain_text", "text": label}, "style": style,
+        "action_id": action, "value": approval["id"],
+    }
+    return [
+        {"type": "section", "text": {"type": "mrkdwn", "text": text[:3000]}},
+        {"type": "actions", "elements": [button("Approve", "mcp_approve", "primary"),
+                                         button("Reject", "mcp_reject", "danger")]},
+    ]
+
+
+def notify_approval(webhook_url: str, approval: dict, post: Callable = httpx.post) -> bool:
+    """Post an approval request to Slack. Raises on failure so the gateway can log it."""
+    if not webhook_url:
+        return False
+    fallback = f"MCP request {approval['id']}: {approval['principal']} wants to run {approval['tool']}"
+    post(webhook_url, json={"text": fallback, "blocks": approval_blocks(approval)}, timeout=5.0).raise_for_status()
+    return True

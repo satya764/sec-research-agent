@@ -1,4 +1,5 @@
-"""Shared API state: rate limits, answer cache, chat history, answers waiting for review.
+"""Shared API state: rate limits, answer cache, chat history, answers waiting for review,
+and the MCP gateway's approval requests and audit log.
 
 memory   = one process only (tests, local dev)
 postgres = shared by every API instance, so the API can scale horizontally
@@ -40,8 +41,46 @@ CREATE TABLE IF NOT EXISTS api_reviews (
     decided DOUBLE PRECISION
 );
 CREATE INDEX IF NOT EXISTS api_reviews_status ON api_reviews (status, created);
+CREATE TABLE IF NOT EXISTS mcp_approvals (
+    id TEXT PRIMARY KEY,
+    principal TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    args JSONB NOT NULL,
+    status TEXT NOT NULL,
+    approver TEXT,
+    note TEXT,
+    result JSONB,
+    created DOUBLE PRECISION NOT NULL,
+    decided DOUBLE PRECISION,
+    finished DOUBLE PRECISION
+);
+CREATE INDEX IF NOT EXISTS mcp_approvals_status ON mcp_approvals (status, created);
+CREATE TABLE IF NOT EXISTS mcp_audit (
+    id BIGSERIAL PRIMARY KEY,
+    ts DOUBLE PRECISION NOT NULL,
+    principal TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    args JSONB NOT NULL,
+    outcome TEXT NOT NULL,
+    detail TEXT,
+    approval_id TEXT,
+    ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS mcp_audit_ts ON mcp_audit (ts);
+-- The audit log is append-only: Postgres itself refuses to change or delete a row.
+CREATE OR REPLACE FUNCTION mcp_audit_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'mcp_audit is append-only';
+END $$;
+CREATE OR REPLACE TRIGGER mcp_audit_no_update_delete BEFORE UPDATE OR DELETE ON mcp_audit
+    FOR EACH ROW EXECUTE FUNCTION mcp_audit_append_only();
+CREATE OR REPLACE TRIGGER mcp_audit_no_truncate BEFORE TRUNCATE ON mcp_audit
+    FOR EACH STATEMENT EXECUTE FUNCTION mcp_audit_append_only();
 """
 REVIEW_FIELDS = ("id", "status", "result", "note", "created", "decided")
+APPROVAL_FIELDS = ("id", "principal", "tool", "args", "status", "approver", "note", "result", "created", "decided",
+                   "finished")
+AUDIT_FIELDS = ("id", "ts", "principal", "tool", "args", "outcome", "detail", "approval_id", "ms")
 
 
 class StateStore(Protocol):
@@ -54,6 +93,13 @@ class StateStore(Protocol):
     def get_review(self, review_id: str) -> dict | None: ...
     def pending_reviews(self, limit: int = 50) -> list[dict]: ...
     def decide_review(self, review_id: str, approved: bool, note: str | None) -> dict | None: ...
+    def put_approval(self, approval_id: str, principal: str, tool: str, args: dict, created: float) -> dict: ...
+    def get_approval(self, approval_id: str) -> dict | None: ...
+    def pending_approvals(self, limit: int = 50) -> list[dict]: ...
+    def set_approval_status(self, approval_id: str, from_status: str, to_status: str, **fields) -> dict | None: ...
+    def audit(self, principal: str, tool: str, args: dict, outcome: str, detail: str | None = None,
+              approval_id: str | None = None, ms: int | None = None) -> None: ...
+    def audit_log(self, limit: int = 50) -> list[dict]: ...
 
 
 class MemoryState:
@@ -63,6 +109,8 @@ class MemoryState:
         self._cache: dict[str, tuple[float, dict]] = {}
         self._turns: dict[str, deque[tuple[str, str]]] = {}
         self._reviews: dict[str, dict] = {}
+        self._approvals: dict[str, dict] = {}
+        self._audit: list[dict] = []
         self._max_cache = max_cache
 
     def allow(self, client: str, per_minute: int) -> bool:
@@ -120,6 +168,42 @@ class MemoryState:
             review.update(status="approved" if approved else "rejected", note=note, decided=time.time())
             return dict(review)
 
+    def put_approval(self, approval_id: str, principal: str, tool: str, args: dict, created: float) -> dict:
+        row = dict.fromkeys(APPROVAL_FIELDS)
+        row.update(id=approval_id, principal=principal, tool=tool, args=dict(args), status="pending", created=created)
+        with self._lock:
+            self._approvals[approval_id] = row
+            return dict(row)
+
+    def get_approval(self, approval_id: str) -> dict | None:
+        with self._lock:
+            row = self._approvals.get(approval_id)
+            return dict(row) if row else None
+
+    def pending_approvals(self, limit: int = 50) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._approvals.values() if r["status"] == "pending"][:limit]
+
+    def set_approval_status(self, approval_id: str, from_status: str, to_status: str, **fields) -> dict | None:
+        """Move a request from one status to the next, only if it is still in from_status.
+        That check-and-set is what stops a request from being approved twice or run twice."""
+        with self._lock:
+            row = self._approvals.get(approval_id)
+            if row is None or row["status"] != from_status:
+                return None
+            row.update(status=to_status, **fields)
+            return dict(row)
+
+    def audit(self, principal: str, tool: str, args: dict, outcome: str, detail: str | None = None,
+              approval_id: str | None = None, ms: int | None = None) -> None:
+        with self._lock:
+            entry = (len(self._audit) + 1, time.time(), principal, tool, dict(args), outcome, detail, approval_id, ms)
+            self._audit.append(dict(zip(AUDIT_FIELDS, entry, strict=True)))
+
+    def audit_log(self, limit: int = 50) -> list[dict]:
+        with self._lock:
+            return [dict(e) for e in self._audit[-limit:]][::-1]
+
 
 class PostgresState:
     def __init__(self, url: str, max_size: int = 5):
@@ -128,6 +212,9 @@ class PostgresState:
         self._pool = ConnectionPool(url, min_size=1, max_size=max_size, kwargs={"autocommit": True}, open=True)
         with self._pool.connection() as conn:
             conn.execute(POSTGRES_SCHEMA)
+
+    def close(self) -> None:
+        self._pool.close()
 
     def allow(self, client: str, per_minute: int) -> bool:
         now = time.time()
@@ -199,6 +286,60 @@ class PostgresState:
                 ("approved" if approved else "rejected", note, time.time(), review_id),
             ).fetchone()
         return dict(zip(REVIEW_FIELDS, row, strict=True)) if row else None
+
+    def put_approval(self, approval_id: str, principal: str, tool: str, args: dict, created: float) -> dict:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                f"INSERT INTO mcp_approvals (id, principal, tool, args, status, created) "
+                f"VALUES (%s, %s, %s, %s, 'pending', %s) RETURNING {', '.join(APPROVAL_FIELDS)}",
+                (approval_id, principal, tool, json.dumps(args, default=str), created),
+            ).fetchone()
+        return dict(zip(APPROVAL_FIELDS, row, strict=True))
+
+    def get_approval(self, approval_id: str) -> dict | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                f"SELECT {', '.join(APPROVAL_FIELDS)} FROM mcp_approvals WHERE id = %s", (approval_id,)
+            ).fetchone()
+        return dict(zip(APPROVAL_FIELDS, row, strict=True)) if row else None
+
+    def pending_approvals(self, limit: int = 50) -> list[dict]:
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                f"SELECT {', '.join(APPROVAL_FIELDS)} FROM mcp_approvals WHERE status = 'pending' "
+                f"ORDER BY created LIMIT %s", (limit,),
+            ).fetchall()
+        return [dict(zip(APPROVAL_FIELDS, r, strict=True)) for r in rows]
+
+    def set_approval_status(self, approval_id: str, from_status: str, to_status: str, **fields) -> dict | None:
+        allowed = {"approver", "note", "result", "decided", "finished"}
+        if not set(fields) <= allowed:
+            raise ValueError(f"unknown approval fields: {set(fields) - allowed}")
+        sets = ", ".join(["status = %s"] + [f"{k} = %s" for k in fields])
+        values = [to_status] + [json.dumps(v, default=str) if k == "result" else v for k, v in fields.items()]
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                f"UPDATE mcp_approvals SET {sets} WHERE id = %s AND status = %s "
+                f"RETURNING {', '.join(APPROVAL_FIELDS)}",
+                (*values, approval_id, from_status),
+            ).fetchone()
+        return dict(zip(APPROVAL_FIELDS, row, strict=True)) if row else None
+
+    def audit(self, principal: str, tool: str, args: dict, outcome: str, detail: str | None = None,
+              approval_id: str | None = None, ms: int | None = None) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO mcp_audit (ts, principal, tool, args, outcome, detail, approval_id, ms) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (time.time(), principal, tool, json.dumps(args, default=str), outcome, detail, approval_id, ms),
+            )
+
+    def audit_log(self, limit: int = 50) -> list[dict]:
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                f"SELECT {', '.join(AUDIT_FIELDS)} FROM mcp_audit ORDER BY id DESC LIMIT %s", (limit,)
+            ).fetchall()
+        return [dict(zip(AUDIT_FIELDS, r, strict=True)) for r in rows]
 
 
 def build_state(backend: str, database_url: str) -> StateStore:

@@ -118,6 +118,33 @@ def cmd_mcp(args: argparse.Namespace) -> None:
     main()
 
 
+def cmd_mcp_token(args: argparse.Namespace) -> None:
+    import json
+
+    from .mcp_gateway import ALL_SCOPES, hash_token, new_token
+
+    scopes = [x.strip() for x in args.scopes.split(",") if x.strip()]
+    if unknown := set(scopes) - set(ALL_SCOPES):
+        sys.exit(f"Unknown scopes {sorted(unknown)}. Known: {', '.join(ALL_SCOPES)}")
+    token = new_token()
+    entry = {"name": args.name, "sha256": hash_token(token), "scopes": scopes}
+    print(f"Token for {args.name} (shown once; put it in that client's config as SEC_MCP_TOKEN):\n  {token}\n")
+    print("Add this entry to the MCP_TOKENS list in .env (only the hash is stored):")
+    print("  " + json.dumps(entry))
+
+
+def cmd_mcp_audit(args: argparse.Namespace) -> None:
+    from datetime import datetime
+
+    from .state import build_state
+
+    s = get_settings()
+    for e in build_state(s.state_backend, s.database_url).audit_log(args.limit):
+        when = datetime.fromtimestamp(e["ts"]).strftime("%Y-%m-%d %H:%M:%S")
+        extra = " ".join(x for x in (e["approval_id"] and f"[{e['approval_id']}]", e["detail"]) if x)
+        print(f"{when}  {e['principal']:<16} {e['tool']:<18} {e['outcome']:<22} {extra}")
+
+
 def cmd_eval(args: argparse.Namespace) -> None:
     from .evals import run_evals
 
@@ -186,6 +213,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("mcp", parents=[common], help="run the MCP server over stdio")
     s.set_defaults(func=cmd_mcp)
+
+    s = sub.add_parser("mcp-token", parents=[common], help="make a scoped token for one MCP client")
+    s.add_argument("name", help="who or what uses it, e.g. analyst-desktop")
+    s.add_argument("--scopes", required=True, help="comma-separated: filings:read,financials:read,ask,ingest")
+    s.set_defaults(func=cmd_mcp_token)
+
+    s = sub.add_parser("mcp-audit", parents=[common], help="print the newest MCP audit log entries")
+    s.add_argument("--limit", type=int, default=30)
+    s.set_defaults(func=cmd_mcp_audit)
 
     s = sub.add_parser("eval", parents=[common], help="run the golden-set evals")
     s.add_argument("--golden", default="evals/golden.jsonl")

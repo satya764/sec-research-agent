@@ -30,7 +30,10 @@ Read the [case study](docs/case-study.md).
 
 - Routes simple questions to a cheap model, hard ones to a strong model, with a fallback model on API errors
 - Redacts personal data and blocks prompt injection before anything reaches a model
-- Exposes its tools as an MCP server
+- Exposes its tools as an MCP server behind a gateway: each client's token only reaches the tools its scopes
+  allow, calls are rate limited per token and tool, the one tool that writes (`ingest_company`) waits for a
+  second person's approval in Slack, and every call or refusal goes into an audit log Postgres won't let
+  anyone edit
 - Same agent in two versions: a plain tool-use loop and a LangGraph state machine
 
 ## How it works
@@ -197,11 +200,42 @@ uv run sec-agent ask "What are Microsoft's main risk factors around AI?" --graph
 uv run sec-agent serve                 # http://localhost:8000/docs
 uv run streamlit run app/ui.py         # http://localhost:8501
 
-# 5. MCP server (for Claude Desktop or any MCP client)
-uv run sec-agent mcp
+# 5. MCP server (for Claude Desktop or any MCP client): see "MCP gateway" below
+uv run sec-agent mcp-token analyst-desktop --scopes filings:read,financials:read,ask
+SEC_MCP_TOKEN=mcp_... uv run sec-agent mcp
 ```
 
 Or run the API and database together: `docker compose up --build`.
+
+## MCP gateway
+
+An agent with tools is only safe to hand to a company if they control what it can touch. Every MCP call goes
+through `mcp_gateway.py` before any tool runs:
+
+| Check | How |
+|---|---|
+| Who is calling | Each client gets its own token (`sec-agent mcp-token`). Only its SHA-256 hash is stored in `MCP_TOKENS`. Unknown token: refused. |
+| What it may use | Scopes per token: `filings:read`, `financials:read`, `ask`, `ingest`. A tool outside them is refused. |
+| How often | Per token and tool (`MCP_RATE_LIMITS`, default `ask=10,ingest_company=2,*=60` a minute), shared across instances in Postgres. |
+| Changes need a person | `ingest_company` downloads filings, embeds them and writes to the database, so it doesn't run when called. It becomes an approval request in Slack (Approve / Reject buttons) or `POST /mcp/approvals/{id}`. The requester can't approve their own request, requests expire after 24 h, and once approved it runs once, with exactly the arguments that were approved. |
+| What happened | Every call, refusal, approval and run goes into `mcp_audit`: who, which tool, the arguments, the outcome and how long it took. Tokens are never logged. A Postgres trigger refuses UPDATE, DELETE and TRUNCATE on that table. |
+
+```bash
+uv run sec-agent mcp-token analyst-desktop --scopes filings:read,financials:read   # prints the token once
+uv run sec-agent mcp-token data-eng --scopes ingest
+# put the printed entries in MCP_TOKENS (.env), and each token in its own client's config as SEC_MCP_TOKEN
+STATE_BACKEND=postgres uv run sec-agent serve        # approvals and the audit log are shared through Postgres
+uv run python scripts/mcp_gateway_demo.py            # the whole flow over real MCP: refusals, approval, one run
+uv run sec-agent mcp-audit                           # the newest audit entries
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{"mcpServers": {"sec-research": {
+  "command": "uv", "args": ["--directory", "/path/to/sec-research-agent", "run", "sec-agent", "mcp"],
+  "env": {"SEC_MCP_TOKEN": "mcp_...", "STATE_BACKEND": "postgres"}}}}
+```
 
 ## Evals
 

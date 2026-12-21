@@ -10,10 +10,23 @@ import hashlib
 import hmac
 import json
 import time
+from typing import NamedTuple
 from urllib.parse import parse_qs
 
 MAX_AGE = 300
-ACTIONS = {"review_approve": True, "review_reject": False}
+# action_id -> (what is being decided, approve?)
+ACTIONS = {
+    "review_approve": ("review", True), "review_reject": ("review", False),  # held answers
+    "mcp_approve": ("mcp", True), "mcp_reject": ("mcp", False),  # MCP tool calls waiting for approval
+}
+
+
+class Click(NamedTuple):
+    kind: str
+    item_id: str
+    approve: bool
+    user: str
+    response_url: str
 
 
 def verify(secret: str, timestamp: str, body: bytes, signature: str, now: float | None = None) -> bool:
@@ -29,17 +42,18 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str, now: float 
     return hmac.compare_digest(expected, signature)
 
 
-def parse_action(body: bytes) -> tuple[str, bool, str, str] | None:
-    """(review_id, approve, user, response_url) from a block_actions payload, or None if it isn't ours."""
+def parse_action(body: bytes) -> Click | None:
+    """Which button was clicked, on what, by whom, from a block_actions payload. None if it isn't ours."""
     raw = parse_qs(body.decode()).get("payload", [""])[0]
     try:
         payload = json.loads(raw)
         action = payload["actions"][0]
-        review_id = action["value"]
+        item_id = action["value"]
     except (ValueError, KeyError, IndexError, TypeError):
         return None
     if payload.get("type") != "block_actions" or action.get("action_id") not in ACTIONS:
         return None
     user = payload.get("user", {})
     who = user.get("username") or user.get("name") or user.get("id") or "someone"
-    return review_id, ACTIONS[action["action_id"]], who, payload.get("response_url", "")
+    kind, approve = ACTIONS[action["action_id"]]
+    return Click(kind, item_id, approve, who, payload.get("response_url", ""))

@@ -74,6 +74,12 @@ class Settings(BaseModel):
     # auto = whole conversation: 23-66% across runs. off = only to measure (scripts/cache_bench.py)
     prompt_cache: str = "static"
 
+    # MCP gateway. Each MCP client gets its own token with only the scopes it needs; only hashes live here.
+    # Make one with: uv run sec-agent mcp-token NAME --scopes filings:read,financials:read
+    mcp_tokens: str = ""  # JSON list of {"name", "sha256", "scopes"}
+    mcp_rate_limits: str = "ask=10,ingest_company=2,*=60"  # calls per minute, per token and tool
+    mcp_approval_hours: int = 24  # an approval request nobody decides on expires after this
+
     @classmethod
     def from_env(cls) -> Settings:
         values = {

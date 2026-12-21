@@ -53,6 +53,12 @@ class ReviewDecision(BaseModel):
     note: str | None = Field(None, max_length=500)
 
 
+class ApprovalDecision(BaseModel):
+    approve: bool
+    by: str = Field(min_length=1, max_length=100)  # who decided, for the audit log
+    note: str | None = Field(None, max_length=500)
+
+
 @app.middleware("http")
 async def request_log(request: Request, call_next):
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
@@ -195,20 +201,66 @@ async def slack_actions(request: Request, background: BackgroundTasks,
     if not verify(settings.slack_signing_secret, request.headers.get("x-slack-request-timestamp", ""),
                   body, request.headers.get("x-slack-signature", "")):
         raise HTTPException(status_code=401, detail="Bad Slack signature.")
-    action = parse_action(body)
-    if action is None:
+    click = parse_action(body)
+    if click is None:
         return {}
-    review_id, approve, user, response_url = action
-    try:
-        # async handler (it needs the raw body for the signature), so run the DB work off the event loop
-        review = await run_in_threadpool(_decide, state, review_id, approve, f"via Slack by {user}")
-        text = f"{'Approved' if approve else 'Rejected'} by {user}: review `{review_id}`"
-        log.info("review %s %s in Slack by %s", review_id, review["status"], user)
-    except HTTPException as err:
-        text = f"Review `{review_id}`: {err.detail}"
-    if response_url.startswith("https://hooks.slack.com/"):  # only ever call back to Slack itself
-        background.add_task(_update_slack_message, response_url, text)
+    # async handler (it needs the raw body for the signature), so run the DB work off the event loop
+    if click.kind == "mcp":
+        text = await run_in_threadpool(_decide_mcp_text, state, click.item_id, click.approve, click.user)
+    else:
+        try:
+            review = await run_in_threadpool(_decide, state, click.item_id, click.approve, f"via Slack by {click.user}")
+            text = f"{'Approved' if click.approve else 'Rejected'} by {click.user}: review `{click.item_id}`"
+            log.info("review %s %s in Slack by %s", click.item_id, review["status"], click.user)
+        except HTTPException as err:
+            text = f"Review `{click.item_id}`: {err.detail}"
+    if click.response_url.startswith("https://hooks.slack.com/"):  # only ever call back to Slack itself
+        background.add_task(_update_slack_message, click.response_url, text)
     return {}
+
+
+# ---- MCP gateway approvals (requests made by MCP clients, decided here or in Slack) -----------------
+
+def _gateway(state: StateStore):
+    from .mcp_gateway import Gateway
+
+    return Gateway(state, tokens={}, limits={"*": 0}, approval_hours=settings.mcp_approval_hours)
+
+
+def _decide_mcp(state: StateStore, approval_id: str, approve: bool, by: str, note: str | None) -> dict:
+    from .mcp_gateway import Denied
+
+    try:
+        return _gateway(state).decide(approval_id, approve, by, note)
+    except Denied as err:
+        status = {"not_found": 404, "self_approval": 403}.get(err.code, 409)
+        raise HTTPException(status_code=status, detail=str(err)) from err
+
+
+def _decide_mcp_text(state: StateStore, approval_id: str, approve: bool, user: str) -> str:
+    try:
+        approval = _decide_mcp(state, approval_id, approve, user, "via Slack")
+    except HTTPException as err:
+        return f"MCP request `{approval_id}`: {err.detail}"
+    log.info("mcp approval %s %s in Slack by %s", approval_id, approval["status"], user)
+    return f"{'Approved' if approve else 'Rejected'} by {user}: MCP request `{approval_id}` ({approval['tool']})"
+
+
+@app.get("/mcp/approvals", dependencies=[Depends(require_key)])
+def mcp_pending(state: StateStore = Depends(get_state)) -> list[dict]:
+    """MCP tool calls waiting for someone to approve them."""
+    return state.pending_approvals()
+
+
+@app.post("/mcp/approvals/{approval_id}", dependencies=[Depends(require_key)])
+def mcp_decide(approval_id: str, body: ApprovalDecision, state: StateStore = Depends(get_state)) -> dict:
+    return _decide_mcp(state, approval_id, body.approve, body.by, body.note)
+
+
+@app.get("/mcp/audit", dependencies=[Depends(require_key)])
+def mcp_audit(limit: int = 50, state: StateStore = Depends(get_state)) -> list[dict]:
+    """The newest MCP audit entries: every call, refusal, approval and run."""
+    return state.audit_log(min(max(limit, 1), 500))
 
 
 @app.get("/facts/{company}/{metric}", response_model=list[FactPoint], dependencies=[Depends(require_key)])
