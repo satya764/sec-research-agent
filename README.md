@@ -229,6 +229,8 @@ uv run python scripts/mcp_gateway_demo.py            # the whole flow over real 
 uv run sec-agent mcp-audit                           # the newest audit entries
 ```
 
+<img src="docs/mcp-gateway.png" alt="Gateway demo: refused calls, an ingest waiting for approval, self-approval refused, one run, a second run refused, and the audit log" width="900">
+
 Claude Desktop (`claude_desktop_config.json`):
 
 ```json
