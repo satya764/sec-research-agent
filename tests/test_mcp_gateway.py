@@ -8,7 +8,9 @@ from sec_research_agent.mcp_gateway import (
     Gateway,
     Principal,
     hash_token,
+    new_approver_key,
     new_token,
+    parse_approver_keys,
     parse_approvers,
     parse_limits,
     parse_tokens,
@@ -23,6 +25,8 @@ TOKENS = {
 }
 APPROVERS = {"ops-lead": "U_OPS", "data-eng": "U_DATA", "satya": "U_DATA", "http-only": None}
 INGEST = {"company": "NVDA", "form": "10-K", "limit": 2}
+OPS_KEY, SATYA_KEY = new_approver_key(), new_approver_key()
+APPROVER_KEYS = {hash_token(OPS_KEY): "ops-lead", hash_token(SATYA_KEY): "satya"}
 
 
 class Clock:
@@ -33,10 +37,10 @@ class Clock:
         return self.now
 
 
-def make(limits=None, notify=None, state=None, approvers=APPROVERS):
+def make(limits=None, notify=None, state=None, approvers=APPROVERS, approver_keys=APPROVER_KEYS):
     clock = Clock()
     gw = Gateway(state or MemoryState(), TOKENS, limits or {"*": 60}, notify=notify, approvers=approvers,
-                 approval_hours=24, clock=clock)
+                 approver_keys=approver_keys, approval_hours=24, clock=clock)
     return gw, clock
 
 
@@ -313,3 +317,36 @@ def test_locked_down_app_role_can_append_but_never_change_the_audit_log():
                     "CREATE TABLE sneaky (id int)"):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 conn.execute(sql)
+
+
+# ---- approving over the HTTP API: the approver comes from their own key, never from the request --------
+
+def test_parse_approver_keys():
+    spec = f"ops-lead:{'AB' * 32}, satya:{'cd' * 32}"
+    assert parse_approver_keys(spec, APPROVERS) == {"ab" * 32: "ops-lead", "cd" * 32: "satya"}
+    assert parse_approver_keys("", APPROVERS) == {}
+    with pytest.raises(ValueError, match="not on MCP_APPROVERS"):
+        parse_approver_keys(f"intern:{'ab' * 32}", APPROVERS)
+    with pytest.raises(ValueError, match="no sha256"):
+        parse_approver_keys("ops-lead", APPROVERS)
+    with pytest.raises(ValueError, match="share an approver key"):
+        parse_approver_keys(f"ops-lead:{'ab' * 32},satya:{'ab' * 32}", APPROVERS)
+
+
+def test_http_approver_is_whoever_owns_the_key():
+    gw, _ = make()
+    approval_id = json.loads(gw.call(ADMIN, "ingest_company", INGEST, echo))["approval_id"]
+    assert gw.approver_for_key(None) is None
+    assert gw.approver_for_key("apr_guessed") is None
+    assert gw.approver_for_key(OPS) is None  # an MCP token is not an approver key
+    for key in (None, "apr_guessed"):  # no key, or one nobody was given: refused and logged
+        with pytest.raises(Denied, match="approver list"):
+            gw.decide(approval_id, True, gw.approver_for_key(key))
+    # satya owns the data-eng token (same Slack id), so his key can't approve data-eng's request
+    with pytest.raises(Denied, match="own request"):
+        gw.decide(approval_id, True, gw.approver_for_key(SATYA_KEY))
+    assert gw.state.get_approval(approval_id)["status"] == "pending"
+    decided = gw.decide(approval_id, True, gw.approver_for_key(OPS_KEY), "ok")
+    assert decided["status"] == "approved" and decided["approver"] == "ops-lead"
+    assert outcomes(gw) == ["pending_approval", "denied:not_an_approver", "denied:not_an_approver",
+                            "denied:self_approval", "approved"]

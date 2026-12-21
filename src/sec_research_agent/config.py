@@ -80,6 +80,8 @@ class Settings(BaseModel):
     mcp_rate_limits: str = "ask=10,ingest_company=2,*=60"  # calls per minute, per token and tool
     # Who may approve MCP requests: name:SlackUserId pairs. Empty = nobody can (requests wait, then expire).
     mcp_approvers: str = ""
+    # One key per approver for POST /mcp/approvals: name:sha256 pairs (sec-agent mcp-approver-key NAME).
+    mcp_approver_keys: str = ""
     mcp_approval_hours: int = 24  # an approval request nobody decides on expires after this
 
     @classmethod

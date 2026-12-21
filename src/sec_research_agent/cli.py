@@ -138,6 +138,17 @@ def cmd_mcp_token(args: argparse.Namespace) -> None:
     print("  " + json.dumps(entry))
 
 
+def cmd_mcp_approver_key(args: argparse.Namespace) -> None:
+    from .mcp_gateway import hash_token, new_approver_key, parse_approvers
+
+    if args.name not in parse_approvers(get_settings().mcp_approvers):
+        sys.exit(f"{args.name} is not on MCP_APPROVERS, so their key would be refused. Add them there first.")
+    key = new_approver_key()
+    print(f"Approver key for {args.name} (shown once; they send it as the X-Approver-Key header):\n  {key}\n")
+    print("Add this to MCP_APPROVER_KEYS in .env (comma-separated; only the hash is stored):")
+    print(f"  {args.name}:{hash_token(key)}")
+
+
 def cmd_db_lockdown(args: argparse.Namespace) -> None:
     import os
     import secrets
@@ -246,6 +257,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--scopes", required=True, help="comma-separated: filings:read,financials:read,ask,ingest")
     s.add_argument("--slack-user", help="the owner's Slack user id (U...); required with the ingest scope")
     s.set_defaults(func=cmd_mcp_token)
+
+    s = sub.add_parser("mcp-approver-key", parents=[common],
+                       help="make one approver's own key for approving over the HTTP API")
+    s.add_argument("name", help="an approver on MCP_APPROVERS, e.g. ops-lead")
+    s.set_defaults(func=cmd_mcp_approver_key)
 
     s = sub.add_parser("mcp-audit", parents=[common], help="print the newest MCP audit log entries")
     s.add_argument("--limit", type=int, default=30)

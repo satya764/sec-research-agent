@@ -9,7 +9,8 @@ does a person need to approve it first. Every decision, allowed or not, lands in
                                              approved (they can't be swapped later)
 
 Who is the same person is decided by Slack user id, not by display name: every token that can request an
-approval carries its owner's Slack id, and every approver is listed with theirs.
+approval carries its owner's Slack id, and every approver is listed with theirs. Over the HTTP API an approver
+is known only by their own approver key (MCP_APPROVER_KEYS), never by a name typed into the request.
 """
 
 from __future__ import annotations
@@ -46,6 +47,10 @@ def new_token() -> str:
     return "mcp_" + secrets.token_urlsafe(32)
 
 
+def new_approver_key() -> str:
+    return "apr_" + secrets.token_urlsafe(32)
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -76,6 +81,24 @@ def parse_approvers(spec: str) -> dict[str, str | None]:
         name, _, slack_user = part.partition(":")
         approvers[name.strip()] = slack_user.strip() or None
     return approvers
+
+
+def parse_approver_keys(spec: str, approvers: dict[str, str | None]) -> dict[str, str]:
+    """MCP_APPROVER_KEYS: 'ops-lead:<sha256>,security-lead:<sha256>' -> sha256 -> approver name.
+    Each approver gets their own key for the HTTP API, so who decided comes from the key, not from the request.
+    Only hashes are stored, and every name must be on MCP_APPROVERS."""
+    keys: dict[str, str] = {}
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        name, _, digest = part.partition(":")
+        name, digest = name.strip(), digest.strip().lower()
+        if not digest:
+            raise ValueError(f"approver key for {name!r} has no sha256 (make one: sec-agent mcp-approver-key {name})")
+        if name not in approvers:
+            raise ValueError(f"approver key for {name!r}, who is not on MCP_APPROVERS")
+        if digest in keys:
+            raise ValueError(f"{keys[digest]!r} and {name!r} share an approver key; each approver needs their own")
+        keys[digest] = name
+    return keys
 
 
 def parse_limits(spec: str) -> dict[str, int]:
@@ -111,6 +134,7 @@ class Gateway:
         limits: dict[str, int],
         notify: Callable[[dict], Any] | None = None,
         approvers: dict[str, str | None] | None = None,
+        approver_keys: dict[str, str] | None = None,
         approval_hours: float = 24,
         clock: Callable[[], float] = time.time,
     ):
@@ -119,6 +143,7 @@ class Gateway:
         self.limits = limits
         self.notify = notify
         self.approvers = approvers or {}
+        self.approver_keys = approver_keys or {}
         self.ttl = approval_hours * 3600
         self.clock = clock
 
@@ -201,6 +226,10 @@ class Gateway:
     def _expired(self, approval: dict) -> bool:
         return self.clock() - approval["created"] > self.ttl
 
+    def approver_for_key(self, key: str | None) -> str | None:
+        """The approver an HTTP approver key belongs to. None for a missing or unknown key, which decide refuses."""
+        return self.approver_keys.get(hash_token(key)) if key else None
+
     def _approver(self, name: str | None, slack_user: str | None) -> str:
         """The approver's name from MCP_APPROVERS. From Slack only the clicker's user id counts, since
         display names can be changed by anyone; over the HTTP API the name must be on the list."""
@@ -219,7 +248,8 @@ class Gateway:
     def decide(self, approval_id: str, approve: bool, approver: str | None, note: str | None = None,
                slack_user: str | None = None) -> dict:
         """Approve or reject a pending request. Raises Denied with a reason if it can't be decided.
-        approver: the name given over the HTTP API. slack_user: the clicker's Slack user id."""
+        approver: over the HTTP API, the name approver_for_key found for the caller's key (never a name from
+        the request). slack_user: the clicker's Slack user id."""
         who = approver or (f"slack:{slack_user}" if slack_user else "unknown")
         approval = self.state.get_approval(approval_id)
         if approval is None:

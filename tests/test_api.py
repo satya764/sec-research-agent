@@ -7,6 +7,7 @@ fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from sec_research_agent import api  # noqa: E402
+from sec_research_agent.mcp_gateway import hash_token, new_approver_key  # noqa: E402
 from sec_research_agent.models import AskResult, Citation  # noqa: E402
 from sec_research_agent.state import MemoryState  # noqa: E402
 
@@ -40,6 +41,7 @@ def client():
     api.settings.slack_webhook_url = ""
     api.settings.slack_signing_secret = ""
     api.settings.mcp_approvers = ""
+    api.settings.mcp_approver_keys = ""
 
 
 def test_health_and_request_id(client):
@@ -223,25 +225,31 @@ def mcp_request(c):
 def test_mcp_approval_endpoints(client):
     c, _ = client
     state, _ = mcp_request(c)
+    ops_key, data_key = new_approver_key(), new_approver_key()
     api.settings.mcp_approvers = "ops-lead:U_OPS,data-eng:U_DATA"
-    assert c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "intern"}).status_code == 403
+    api.settings.mcp_approver_keys = f"ops-lead:{hash_token(ops_key)},data-eng:{hash_token(data_key)}"
+    ops, data = {"X-Approver-Key": ops_key}, {"X-Approver-Key": data_key}
+    # without a key, naming an approver in the body gets nowhere; a key nobody was given neither
+    assert c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "ops-lead"}).status_code == 403
+    assert c.post("/mcp/approvals/a1b2c3", json={"approve": True},
+                  headers={"X-Approver-Key": "apr_guessed"}).status_code == 403
     assert [a["id"] for a in c.get("/mcp/approvals").json()] == ["a1b2c3"]
-    r = c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "data-eng"})
+    r = c.post("/mcp/approvals/a1b2c3", json={"approve": True}, headers=data)
     assert r.status_code == 403  # can't approve your own request
-    r = c.post("/mcp/approvals/a1b2c3", json={"approve": True, "by": "ops-lead", "note": "ok"})
-    assert r.status_code == 200 and r.json()["status"] == "approved"
-    assert c.post("/mcp/approvals/a1b2c3", json={"approve": False, "by": "ops-lead"}).status_code == 409
-    assert c.post("/mcp/approvals/nope", json={"approve": True, "by": "ops-lead"}).status_code == 404
+    r = c.post("/mcp/approvals/a1b2c3", json={"approve": True, "note": "ok"}, headers=ops)
+    assert r.status_code == 200 and r.json()["status"] == "approved" and r.json()["approver"] == "ops-lead"
+    assert c.post("/mcp/approvals/a1b2c3", json={"approve": False}, headers=ops).status_code == 409
+    assert c.post("/mcp/approvals/nope", json={"approve": True}, headers=ops).status_code == 404
     assert c.get("/mcp/approvals").json() == []
-    assert [e["outcome"] for e in c.get("/mcp/audit").json()][:3] == [
-        "approved", "denied:self_approval", "denied:not_an_approver"]
+    assert [e["outcome"] for e in c.get("/mcp/audit").json()][:4] == [
+        "approved", "denied:self_approval", "denied:not_an_approver", "denied:not_an_approver"]
 
 
 def test_mcp_approvals_need_the_api_key(client):
     c, _ = client
     api.settings.api_key = "secret"
     assert c.get("/mcp/approvals").status_code == 401
-    assert c.post("/mcp/approvals/x", json={"approve": True, "by": "me"}).status_code == 401
+    assert c.post("/mcp/approvals/x", json={"approve": True}).status_code == 401
     assert c.get("/mcp/audit").status_code == 401
 
 

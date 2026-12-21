@@ -37,7 +37,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-API-Key"],
+    allow_headers=["Content-Type", "X-API-Key", "X-Approver-Key"],
 )
 
 
@@ -54,8 +54,8 @@ class ReviewDecision(BaseModel):
 
 
 class ApprovalDecision(BaseModel):
+    # No "who decided" field: that comes from the caller's X-Approver-Key, so nobody can claim another name.
     approve: bool
-    by: str = Field(min_length=1, max_length=100)  # who decided, for the audit log
     note: str | None = Field(None, max_length=500)
 
 
@@ -222,18 +222,24 @@ async def slack_actions(request: Request, background: BackgroundTasks,
 # ---- MCP gateway approvals (requests made by MCP clients, decided here or in Slack) -----------------
 
 def _gateway(state: StateStore):
-    from .mcp_gateway import Gateway, parse_approvers, parse_tokens
+    from .mcp_gateway import Gateway, parse_approver_keys, parse_approvers, parse_tokens
 
-    return Gateway(state, parse_tokens(settings.mcp_tokens), {"*": 0},
-                   approvers=parse_approvers(settings.mcp_approvers), approval_hours=settings.mcp_approval_hours)
+    approvers = parse_approvers(settings.mcp_approvers)
+    return Gateway(state, parse_tokens(settings.mcp_tokens), {"*": 0}, approvers=approvers,
+                   approver_keys=parse_approver_keys(settings.mcp_approver_keys, approvers),
+                   approval_hours=settings.mcp_approval_hours)
 
 
-def _decide_mcp(state: StateStore, approval_id: str, approve: bool, by: str | None, note: str | None,
-                slack_user: str | None = None) -> dict:
+def _decide_mcp(state: StateStore, approval_id: str, approve: bool, note: str | None, *,
+                slack_user: str | None = None, approver_key: str | None = None) -> dict:
+    """Slack clicks pass the clicker's user id; HTTP calls pass the caller's approver key. Either way the
+    approver's name is looked up, never taken from the request."""
     from .mcp_gateway import Denied
 
+    gateway = _gateway(state)
     try:
-        return _gateway(state).decide(approval_id, approve, by, note, slack_user=slack_user)
+        return gateway.decide(approval_id, approve, gateway.approver_for_key(approver_key), note,
+                              slack_user=slack_user)
     except Denied as err:
         status = {"not_found": 404, "self_approval": 403, "not_an_approver": 403}.get(err.code, 409)
         raise HTTPException(status_code=status, detail=str(err)) from err
@@ -241,7 +247,7 @@ def _decide_mcp(state: StateStore, approval_id: str, approve: bool, by: str | No
 
 def _decide_mcp_text(state: StateStore, approval_id: str, approve: bool, user: str, user_id: str) -> str:
     try:
-        approval = _decide_mcp(state, approval_id, approve, None, f"via Slack ({user})", slack_user=user_id or None)
+        approval = _decide_mcp(state, approval_id, approve, f"via Slack ({user})", slack_user=user_id or None)
     except HTTPException as err:
         return f"MCP request `{approval_id}`: {err.detail}"
     log.info("mcp approval %s %s in Slack by %s", approval_id, approval["status"], user)
@@ -255,8 +261,11 @@ def mcp_pending(state: StateStore = Depends(get_state)) -> list[dict]:
 
 
 @app.post("/mcp/approvals/{approval_id}", dependencies=[Depends(require_key)])
-def mcp_decide(approval_id: str, body: ApprovalDecision, state: StateStore = Depends(get_state)) -> dict:
-    return _decide_mcp(state, approval_id, body.approve, body.by, body.note)
+def mcp_decide(approval_id: str, body: ApprovalDecision, state: StateStore = Depends(get_state),
+               x_approver_key: str | None = Header(None)) -> dict:
+    """Approve or reject an MCP request. The approver is whoever owns the X-Approver-Key sent
+    (sec-agent mcp-approver-key); a missing or unknown key is refused and logged."""
+    return _decide_mcp(state, approval_id, body.approve, body.note, approver_key=x_approver_key)
 
 
 @app.get("/mcp/audit", dependencies=[Depends(require_key)])

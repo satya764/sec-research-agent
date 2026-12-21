@@ -217,7 +217,7 @@ through `mcp_gateway.py` before any tool runs:
 | Who is calling | Each client gets its own token (`sec-agent mcp-token`). Only its SHA-256 hash is stored in `MCP_TOKENS`. Unknown token: refused. |
 | What it may use | Scopes per token: `filings:read`, `financials:read`, `ask`, `ingest`. A tool outside them is refused. |
 | How often | Per token and tool (`MCP_RATE_LIMITS`, default `ask=10,ingest_company=2,*=60` a minute), shared across instances in Postgres. |
-| Changes need a person | `ingest_company` downloads filings, embeds them and writes to the database, so it doesn't run when called. It becomes an approval request in Slack (Approve / Reject buttons) or `POST /mcp/approvals/{id}`. Only people on `MCP_APPROVERS` can decide, and the requester can't approve their own request. Both checks use Slack user ids, not display names, which anyone can change. Requests expire after 24 h, and once approved one runs once, with exactly the arguments that were approved. |
+| Changes need a person | `ingest_company` downloads filings, embeds them and writes to the database, so it doesn't run when called. It becomes an approval request in Slack (Approve / Reject buttons) or `POST /mcp/approvals/{id}`. Only people on `MCP_APPROVERS` can decide, and the requester can't approve their own request. In Slack both checks use Slack user ids, not display names, which anyone can change. Over the HTTP API each approver sends their own key (`X-Approver-Key`, made with `sec-agent mcp-approver-key`), so who decided comes from the key, never from a name in the request. Requests expire after 24 h, and once approved one runs once, with exactly the arguments that were approved. |
 | What happened | Every call, refusal, approval and run goes into `mcp_audit`: who, which tool, the arguments, the outcome and how long it took. Tokens are never logged. A trigger refuses UPDATE, DELETE and TRUNCATE, and `sec-agent db-lockdown` makes the role the app connects as: it can only INSERT and SELECT on that table and owns nothing, so it can't drop the trigger either. |
 
 ```bash
@@ -225,6 +225,7 @@ uv run sec-agent mcp-token analyst-desktop --scopes filings:read,financials:read
 uv run sec-agent mcp-token data-eng --scopes ingest --slack-user U0123ABC          # requester's Slack id
 # put the printed entries in MCP_TOKENS (.env), and each token in its own client's config as SEC_MCP_TOKEN
 # MCP_APPROVERS=ops-lead:U0456DEF                    who may approve, by Slack user id
+uv run sec-agent mcp-approver-key ops-lead           # their own key for POST /mcp/approvals; hash goes in MCP_APPROVER_KEYS
 uv run sec-agent db-lockdown                         # once, as the DB owner: prints the app role's DATABASE_URL
 STATE_BACKEND=postgres uv run sec-agent serve        # approvals and the audit log are shared through Postgres
 uv run python scripts/mcp_gateway_demo.py            # the whole flow over real MCP: refusals, approval, one run
