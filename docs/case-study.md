@@ -49,7 +49,7 @@ earnings season and have no dedicated AI engineer.
   small set, so 100% means no failures found yet.
 - **Cost:** on the first 37 questions Haiku matched Sonnet at about 1/18 the cost. On all 79: $0.0007 per
   question, 3.9 s p95. Prompt caching of the tools and system prompt cut cost a further 43% (measured).
-- **Quality gate:** CI runs the evals and blocks any change that drops accuracy below 80%.
+- **Quality gate:** the eval suite runs on pull requests that change the agent or the question set, and fails under 95% accuracy.
 - **Load:** 124 requests/s with 0 errors on one API process (fact lookups and cached answers; model time
   not included).
 - **Why tools, not prompts:** FreshFin showed that telling a model "don't know" is fine stops wrong numbers but

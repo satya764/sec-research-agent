@@ -207,6 +207,22 @@ SEC_MCP_TOKEN=mcp_... uv run sec-agent mcp
 
 Or run the API and database together: `docker compose up --build`.
 
+## Postgres or Pinecone
+
+Chunks can be searched in Postgres (pgvector + full-text) or in Pinecone (a dense index with the same embeddings,
+plus a sparse index from Pinecone's hosted sparse model). Both implement the same two searches, so the retriever,
+its rank fusion and the reranker don't change; set `VECTOR_STORE=pinecone`.
+
+```bash
+uv sync --extra pinecone
+# PINECONE_API_KEY=... in .env
+uv run sec-agent pinecone-sync                  # copies every chunk and its embedding: nothing is re-embedded
+uv run python scripts/retrieval_bench.py        # same questions on both stores, every retrieval mode
+```
+
+The benchmark writes one question per sampled passage, so it knows which chunk should come back, and reports
+hit@1, hit@5, MRR@10 and latency per store and mode (`evals/results/retrieval-bench-*.md`).
+
 ## MCP gateway
 
 An agent with tools is only safe to hand to a company if they control what it can touch. Every MCP call goes
@@ -255,7 +271,7 @@ uv run sec-agent eval --mode vector                  # compare retrieval modes: 
 ```
 
 Only verified rows count. Results go to `evals/results/` (gitignored); the runs behind the Results table are in `evals/reports/`. The Evals workflow runs on pull requests
-when an `ANTHROPIC_API_KEY` repo secret is set, and fails below 80% accuracy.
+when an `ANTHROPIC_API_KEY` repo secret is set, and fails below 95% accuracy.
 
 ## Project layout
 

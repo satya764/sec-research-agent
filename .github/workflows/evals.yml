@@ -48,7 +48,7 @@ jobs:
           uv run sec-agent ingest $companies --limit 2
       - name: Run evals
         if: steps.keys.outputs.run == 'true'
-        run: uv run sec-agent eval --min-accuracy 0.8
+        run: uv run sec-agent eval --min-accuracy 0.95
       - uses: actions/upload-artifact@v4
         if: always() && steps.keys.outputs.run == 'true'
         with:
